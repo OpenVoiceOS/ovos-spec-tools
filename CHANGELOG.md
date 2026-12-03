@@ -1,5 +1,85 @@
 # Changelog
 
+## [1.17.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.2a1) (2026-11-27)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.1a2...1.17.2a1)
+
+**Merged pull requests:**
+
+- fix\(deps\): require linguatag 0.4.0a1, the first release the language tests pass on [\#200](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/200) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.17.1a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.1a2) (2026-11-19)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.1a1...1.17.1a2)
+
+**Merged pull requests:**
+
+- test: assert language matching through public linguatag names [\#198](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/198) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.17.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.1a1) (2026-11-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.0a1...1.17.1a1)
+
+**Merged pull requests:**
+
+- fix: require linguatag 0.1.2a1 so an exact tag wins a closest\_lang tie [\#194](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/194) ([JarbasAl](https://github.com/JarbasAl))
+
+## [1.17.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.0a1) (2026-11-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.16.2a1...1.17.0a1)
+
+**Merged pull requests:**
+
+- feat: re-export linguatag for language-tag matching [\#192](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/192) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.16.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.16.2a1) (2026-10-28)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.16.1a1...1.16.2a1)
+
+**Merged pull requests:**
+
+- fix: a character of an unspaced script is a word [\#190](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/190) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.16.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.16.1a1) (2026-10-28)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.16.0a1...1.16.1a1)
+
+**Merged pull requests:**
+
+- fix: fold punctuation of any script, and separate the words it joined [\#166](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/166) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.16.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.16.0a1) (2026-10-11)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.15.2a1...1.16.0a1)
+
+**Merged pull requests:**
+
+- feat: the .required role, required keywords and derived required slots [\#186](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/186) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.15.2a1) (2026-10-08)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.15.1a1...1.15.2a1)
+
+**Merged pull requests:**
+
+- fix: the adjacent-slot rule of §3.6 is input-direction only [\#161](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/161) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.15.1a1) (2026-10-08)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.15.0a1...1.15.1a1)
+
+**Merged pull requests:**
+
+- fix: Message.response\(\) warns on an undefined §5.3 shorthand instead of raising [\#183](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/183) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.15.0a1) (2026-10-06)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.14.0a8...1.15.0a1)
+
+**Merged pull requests:**
+
+- feat: Arabic varieties fall back to Modern Standard Arabic [\#181](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/181) ([JarbasAl](https://github.com/JarbasAl))
+
 ## [1.14.0a8](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.14.0a8) (2026-10-01)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.14.0a7...1.14.0a8)
@@ -250,10 +330,6 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.8.0a1...1.8.0a2)
 
-**Merged pull requests:**
-
-- docs: cross-link the technical manual [\#94](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/94) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.8.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.8.0a1) (2026-08-17)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.7.0a3...1.8.0a1)
@@ -311,73 +387,37 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.6.0a1...1.6.0a2)
 
-**Merged pull requests:**
-
-- refactor: drop the intent alias registry, keep the two pure helpers [\#92](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/92) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.6.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.6.0a1) (2026-08-01)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.5.1a3...1.6.0a1)
-
-**Merged pull requests:**
-
-- feat: intent-topic compat helpers — canonical/legacy aliasing per MSG-1/INTENT-4 [\#88](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/88) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.5.1a3](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.5.1a3) (2026-08-01)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.5.1a2...1.5.1a3)
 
-**Merged pull requests:**
-
-- docs: rewrite README in Simplified Technical English [\#89](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/89) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.5.1a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.5.1a2) (2026-07-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.5.1a1...1.5.1a2)
-
-**Merged pull requests:**
-
-- test: strengthen intent\_context decay/cap primitive coverage \(OVOS-CONTEXT-1\) [\#86](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/86) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.5.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.5.1a1) (2026-07-17)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.5.0a1...1.5.1a1)
 
-**Merged pull requests:**
-
-- fix: make SessionManager registry lock reentrant [\#84](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/84) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.5.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.5.0a1) (2026-07-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.4.1a1...1.5.0a1)
-
-**Merged pull requests:**
-
-- feat: context\_slot\_candidates — CONTEXT-1 §7 pre-match slot injection [\#79](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/79) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.4.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.4.1a1) (2026-07-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.4.0a1...1.4.1a1)
 
-**Merged pull requests:**
-
-- fix: recognize .blacklist paired with .entity/{slot} for slot-value exclusion [\#80](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/80) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.4.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.4.0a1) (2026-07-02)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.3.0a1...1.4.0a1)
 
-**Merged pull requests:**
-
-- feat: OVOS-CONTEXT-1 gating & decay helpers \(shared\) [\#77](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/77) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.3.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.3.0a1) (2026-07-02)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.2.3a1...1.3.0a1)
-
-**Merged pull requests:**
-
-- feat: bridge per-skill `<skill_id>:stop` to legacy `<skill_id>.stop` [\#75](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/75) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.2.3a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.2.3a1) (2026-06-29)
 
