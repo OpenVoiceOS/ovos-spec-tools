@@ -1,16 +1,17 @@
 """Tests for the locale resource linter (`ovos-spec-lint`)."""
 import pytest
 
-from ovos_spec_tools.expansion import MalformedTemplate
+from ovos_spec_tools.expansion import INPUT_DIRECTION_ROLES, MalformedTemplate
 from ovos_spec_tools.lint import (
     ERROR,
+    PROMPT_ROLE,
+    ROLE_EXTENSIONS,
     WARNING,
     declared_slots,
     declared_slot_types,
     lint_locale,
-    lint_skill_source,
-    RX_SEVERITY,
     lint_required_slots,
+    lint_skill_source,
     lint_slot_types,
     main,
     validate_required_slots,
@@ -81,7 +82,7 @@ def test_duplicate_resource_is_an_error(tmp_path):
 def test_legacy_extension_is_a_warning(tmp_path):
     locale = tmp_path / "locale"
     _write(locale / "en-US" / "x.voc", "yes\n")
-    _write(locale / "en-US" / "old.value", "one\n")
+    _write(locale / "en-US" / "old.value", ".*\n")
     findings = lint_locale(locale)
     assert _errors(findings) == []
     assert any(".value" in f.message for f in _warnings(findings))
@@ -472,429 +473,166 @@ def test_lint_slot_types_clean_returns_no_findings():
     assert findings == []
 
 
-# --- duplicate intent definitions (OVOS-INTENT-3 §8, project policy) --------
+# --- §3.6 adjacent slots: .intent and .voc, never .dialog --------------------
 
+# OVOS-INTENT-1 §3.6 forbids adjacent slots so a matcher can delimit them.
+# §2 and §6 put a .dialog outside matching: it is output-direction and
+# caller-filled. The lint therefore checks adjacency on input-direction roles
+# only.
 
-@pytest.mark.parametrize("name", [
-    "create_alarm_alt", "create_alarm_alias", "create_alarm_extra",
-    "create_alarm_2",
-])
-def test_duplicate_suffix_intent_is_an_error(tmp_path, name):
+def test_adjacent_slots_in_a_dialog_is_not_a_finding(tmp_path):
     locale = tmp_path / "locale"
-    _write(locale / "en-US" / "create_alarm.intent", "set an alarm\n")
-    _write(locale / "en-US" / f"{name}.intent", "wake me up\n")
+    _write(locale / "en-US" / "wind.dialog",
+           "Wind is {speed} {speed_unit}.\n")
+    assert lint_locale(locale) == []
+
+
+def test_adjacent_slots_in_an_intent_is_still_an_error(tmp_path):
+    locale = tmp_path / "locale"
+    _write(locale / "en-US" / "wind.intent", "wind {speed} {speed_unit}\n")
     errors = _errors(lint_locale(locale))
     assert len(errors) == 1
-    assert f"{name}.intent" in errors[0].path
-    assert "fold its templates into create_alarm.intent" in errors[0].message
+    assert "adjacent slots" in errors[0].message
 
 
-def test_duplicate_suffix_without_a_base_file_still_errors(tmp_path):
+def test_a_slot_only_dialog_is_not_a_finding(tmp_path):
     locale = tmp_path / "locale"
-    _write(locale / "en-US" / "create_alarm_alt.intent", "wake me up\n")
+    _write(locale / "en-US" / "day.dialog", "{s}\n")
+    assert lint_locale(locale) == []
+
+
+def test_a_slot_only_intent_is_still_an_error(tmp_path):
+    locale = tmp_path / "locale"
+    _write(locale / "en-US" / "day.intent", "{s}\n")
     errors = _errors(lint_locale(locale))
     assert len(errors) == 1
-    assert "there is no create_alarm.intent" in errors[0].message
+    assert "slot-only template" in errors[0].message
 
 
-def test_the_suffix_rule_only_applies_to_intent_files(tmp_path):
+def test_a_dialog_with_adjacent_slots_keeps_its_other_findings(tmp_path):
+    """Control: skipping adjacency does not silence the rest of §3.6."""
     locale = tmp_path / "locale"
-    _write(locale / "en-US" / "colour_alt.voc", "colour\ncolor\n")
-    assert _errors(lint_locale(locale)) == []
+    _write(locale / "en-US" / "wind.dialog",
+           "Wind is {speed} {speed} strong.\n")
+    assert any("repeated slot name" in f.message
+               for f in _errors(lint_locale(locale)))
 
 
-@pytest.mark.parametrize("name", [
-    "alt", "alternative", "mp3", "altitude", "set_alarm", "x2y",
+@pytest.mark.parametrize("name,content,expected_substring", [
+    ("bare_pipe", "Wind is {speed}|blowing hard.\n",
+     "a pipe outside a group"),
+    ("repeated_slot_name", "Wind is {speed} {speed} strong.\n",
+     "repeated slot name"),
+    ("unbalanced_group", "Wind is (gusty {speed}.\n",
+     "unbalanced metacharacters"),
 ])
-def test_an_ordinary_base_name_is_not_a_duplicate(tmp_path, name):
-    locale = tmp_path / "locale"
-    _write(locale / "en-US" / f"{name}.intent", "do the thing\n")
-    assert _errors(lint_locale(locale)) == []
+def test_a_dialog_still_rejects_the_other_malformed_forms(
+        tmp_path, name, content, expected_substring):
+    """§3.6 forms other than adjacency hold in the output direction too.
 
-
-@pytest.mark.parametrize("name", [
-    "create_reminder_recurring", "set_alarm_recurring", "play_music_playlist",
-])
-def test_a_base_plus_any_suffix_is_not_a_duplicate_by_name(tmp_path, name):
-    """The decision, pinned: the file rule is NOT widened to any base that is
-    another intent's base plus a suffix.
-
-    A name cannot tell a second spelling of one intent from a distinct one,
-    and OVOS-INTENT-2 §4.1 makes the base name the intent name, so each of
-    these is a proper intent. The binding decides that case, and the source
-    rule reads it.
+    A `.dialog` is output-direction (§2), so the linter skips only the
+    adjacent-slot and slot-only forms for it. Every other §3.6 form still raises, through
+    `lint_locale`'s public call, which carries no `direction` keyword of its
+    own and so cannot pass by a signature fluke.
     """
-    base = name.rsplit("_", 1)[0]
     locale = tmp_path / "locale"
-    _write(locale / "en-US" / f"{base}.intent", "do the thing\n")
-    _write(locale / "en-US" / f"{name}.intent", "do the other thing\n")
-    assert _errors(lint_locale(locale)) == []
+    _write(locale / "en-US" / f"wind_{name}.dialog", content)
+    errors = _errors(lint_locale(locale))
+    assert any(expected_substring in e.message for e in errors)
 
 
-def test_the_binding_is_what_catches_that_shape(tmp_path):
-    """The other half of the decision above, and the control for it: the two
-    files the name rule leaves alone ARE an error when one handler serves
-    both, which is the alerts#292 shape."""
+def test_output_direction_roles_equal_the_non_prompt_roles():
+    """The role set the direction line reads for OUTPUT_DIRECTION.
+
+    `_lint_file` runs only for `extension in ROLE_EXTENSIONS`, and `.prompt`
+    returns before the direction line (OVOS-INTENT-2 §4.4). The five
+    extensions that reach the direction line are therefore exactly
+    `INPUT_DIRECTION_ROLES + (".dialog",)`: the four input-direction roles of
+    §2, plus `.dialog`.
+    """
+    reaches_direction_line = set(ROLE_EXTENSIONS) - {PROMPT_ROLE}
+    assert reaches_direction_line == set(INPUT_DIRECTION_ROLES) | {".dialog"}
+
+
+def test_rx_resource_is_a_warning_citing_the_recommendation(tmp_path):
     locale = tmp_path / "locale"
-    _write(locale / "en-US" / "create_reminder.intent", "remind me\n")
-    _write(locale / "en-US" / "create_reminder_recurring.intent",
-           "remind me every day\n")
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class S:\n"
-        "    @intent_handler('create_reminder.intent')\n"
-        "    @intent_handler('create_reminder_recurring.intent')\n"
-        "    def handle_create_reminder(self, message):\n"
-        "        return 1\n"))
-    errors = _errors(lint_skill_source(tmp_path))
-    assert len(errors) == 1
-    assert "create_reminder_recurring.intent" in errors[0].message
+    _write(locale / "en-US" / "x.voc", "yes\n")
+    _write(locale / "en-US" / "old.rx", ".*\n")
+    findings = lint_locale(locale)
+    assert [(f.severity, f.message) for f in findings] == [(
+        WARNING,
+        "regex resources are deprecated: OVOS-INTENT-3 §4.4 recommends "
+        "against defining an intent with regular expressions; model the "
+        "slot in an .intent file")]
 
 
-def test_stacked_intent_handlers_are_an_error(tmp_path):
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class S:\n"
-        "    @intent_handler('create_alarm.intent')\n"
-        "    @intent_handler('create_alarm_alt.intent')\n"
-        "    def handle_create(self, message):\n"
-        "        return 1\n"))
-    errors = _errors(lint_skill_source(tmp_path))
-    assert len(errors) == 1
-    assert "stacked on handle_create()" in errors[0].message
-    assert "create_alarm.intent" in errors[0].message
-    assert "create_alarm_alt.intent" in errors[0].message
+def test_alt_intent_name_is_a_warning_marked_as_policy(tmp_path):
+    locale = tmp_path / "locale"
+    _write(locale / "en-US" / "create_alarm.intent", "create an alarm\n")
+    _write(locale / "en-US" / "create_alarm_alt.intent", "make an alarm\n")
+    findings = lint_locale(locale)
+    assert [(f.severity, f.message) for f in findings] == [(
+        WARNING,
+        "create_alarm_alt.intent looks like a second file for the intent "
+        "'create_alarm': fold its templates into create_alarm.intent. This "
+        "is project lint policy, not a spec clause")]
 
 
-def test_a_handler_that_only_calls_another_is_an_error(tmp_path):
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class S:\n"
-        "    @intent_handler('create_alarm.intent')\n"
-        "    def handle_create(self, message):\n"
-        "        return self.do_work(message)\n"
-        "\n"
-        "    @intent_handler('create_alarm_alt.intent')\n"
-        "    def handle_create_alt(self, message):\n"
-        "        'Docstring only, then the call.'\n"
-        "        return self.handle_create(message)\n"))
-    errors = _errors(lint_skill_source(tmp_path))
-    assert len(errors) == 1
-    assert "handle_create_alt() does nothing but call handle_create()" \
-        in errors[0].message
-    assert "Fold the templates into create_alarm.intent" in errors[0].message
+def test_related_intent_name_is_not_flagged(tmp_path):
+    locale = tmp_path / "locale"
+    _write(locale / "en-US" / "set_alarm.intent", "set an alarm\n")
+    _write(locale / "en-US" / "set_alarm_recurring.intent", "set a daily alarm\n")
+    assert lint_locale(locale) == []
 
 
-def test_a_handler_that_calls_a_non_handler_is_not_flagged(tmp_path):
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
+def test_same_resource_registered_twice_on_one_method_is_an_error(tmp_path):
+    skill = tmp_path / "skill.py"
+    skill.write_text(
         "class S:\n"
         "    @intent_handler('create_alarm.intent')\n"
-        "    def handle_create(self, message):\n"
-        "        return self.do_work(message)\n"
-        "\n"
-        "    def do_work(self, message):\n"
-        "        return 1\n"))
-    assert _errors(lint_skill_source(tmp_path)) == []
-
-
-def test_a_handler_with_a_real_body_is_not_flagged(tmp_path):
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class S:\n"
-        "    @intent_handler('a.intent')\n"
-        "    def handle_a(self, message):\n"
-        "        return 1\n"
-        "\n"
-        "    @intent_handler('b.intent')\n"
-        "    def handle_b(self, message):\n"
-        "        self.speak('hi')\n"
-        "        return self.handle_a(message)\n"))
-    assert _errors(lint_skill_source(tmp_path)) == []
-
-
-def test_a_decorated_function_without_a_resource_string_is_named_anyway(tmp_path):
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class S:\n"
-        "    @intent_handler(IntentBuilder('x'))\n"
-        "    def handle_x(self, message):\n"
-        "        return 1\n"
-        "\n"
-        "    @intent_handler('y.intent')\n"
-        "    def handle_y(self, message):\n"
-        "        return self.handle_x(message)\n"))
-    errors = _errors(lint_skill_source(tmp_path))
-    assert len(errors) == 1
-    assert "the resource on handle_x()" in errors[0].message
-
-
-def test_unparseable_python_warns_and_is_skipped(tmp_path):
-    _write(tmp_path / "skill" / "broken.py", "def (:\n")
+        "    @intent_handler('create_alarm.intent')\n"
+        "    def handle_create_alarm(self, message):\n"
+        "        pass\n", encoding="utf-8")
     findings = lint_skill_source(tmp_path)
-    assert _errors(findings) == []
-    assert any("cannot be parsed" in f.message for f in _warnings(findings))
+    assert [(f.severity, f.message) for f in findings] == [(
+        ERROR,
+        "handle_create_alarm() registers 'create_alarm.intent' 2 times "
+        "(OVOS-INTENT-3 §8: at most one registration per method per intent)")]
 
 
-def test_a_tree_with_no_python_yields_nothing(tmp_path):
-    (tmp_path / "empty").mkdir()
-    assert lint_skill_source(tmp_path / "empty") == []
-
-
-def test_the_cli_checks_the_skill_source_beside_the_locale(tmp_path, capsys):
-    _write(tmp_path / "locale" / "en-US" / "create_alarm.intent", "wake me\n")
-    _write(tmp_path / "__init__.py", (
+def test_stacked_decorators_and_delegating_handler_are_not_flagged(tmp_path):
+    (tmp_path / "skill.py").write_text(
         "class S:\n"
         "    @intent_handler('create_alarm.intent')\n"
         "    @intent_handler('create_alarm_alt.intent')\n"
-        "    def handle_create(self, message):\n"
-        "        return 1\n"))
-    assert main([str(tmp_path / "locale")]) == 1
-    assert "stacked on handle_create()" in capsys.readouterr().out
+        "    def handle_create_alarm(self, message):\n"
+        "        pass\n"
+        "\n"
+        "    @intent_handler('make_alarm.intent')\n"
+        "    def handle_make_alarm(self, message):\n"
+        "        return self.handle_create_alarm(message)\n",
+        encoding="utf-8")
+    assert lint_skill_source(tmp_path) == []
 
 
-def test_an_empty_skill_source_switches_the_binding_check_off(tmp_path, capsys):
-    _write(tmp_path / "locale" / "en-US" / "create_alarm.intent", "wake me\n")
-    _write(tmp_path / "__init__.py", (
-        "class S:\n"
-        "    @intent_handler('a.intent')\n"
-        "    @intent_handler('b.intent')\n"
-        "    def handle(self, message):\n"
-        "        return 1\n"))
-    assert main([str(tmp_path / "locale"), "--skill-source", ""]) == 0
-
-
-# --- deprecated regex resources ---------------------------------------------
-
-
-def test_an_rx_file_is_reported_with_its_own_message(tmp_path):
+def test_cli_exit_code_ignores_warnings(tmp_path, capsys):
     locale = tmp_path / "locale"
-    _write(locale / "en-US" / "x.voc", "yes\n")
-    _write(locale / "en-US" / "when.rx", ".*\n")
-    findings = [f for f in lint_locale(locale) if f.path.endswith("when.rx")]
-    assert len(findings) == 1
-    assert findings[0].severity == RX_SEVERITY
-    assert findings[0].message == (
-        "regex resources are deprecated; model the slot in an .intent file "
-        "(OVOS-INTENT-2 §1)")
+    _write(locale / "en-US" / "create_alarm.intent", "create an alarm\n")
+    _write(locale / "en-US" / "create_alarm_alt.intent", "make an alarm\n")
+    _write(locale / "en-US" / "old.rx", ".*\n")
+    assert main([str(locale)]) == 0
+    assert "0 error(s), 2 warning(s)" in capsys.readouterr().out
+    assert main([str(locale), "--strict"]) == 1
 
 
-def test_an_rx_file_is_a_warning_while_two_skills_still_ship_them():
-    # RX_SEVERITY becomes ERROR once no skill ships a .rx file.
-    assert RX_SEVERITY == WARNING
-
-
-def test_an_rx_file_does_not_also_raise_the_generic_legacy_warning(tmp_path):
-    locale = tmp_path / "locale"
-    _write(locale / "en-US" / "x.voc", "yes\n")
-    _write(locale / "en-US" / "when.rx", ".*\n")
-    assert not any("legacy file type" in f.message
-                   for f in lint_locale(locale))
-
-
-def test_strict_fails_a_tree_that_still_ships_an_rx(tmp_path, capsys):
-    locale = tmp_path / "locale"
-    _write(locale / "en-US" / "x.voc", "yes\n")
-    _write(locale / "en-US" / "when.rx", ".*\n")
-    assert main([str(locale), "--strict", "--skill-source", ""]) == 1
-    assert "regex resources are deprecated" in capsys.readouterr().out
-
-
-# --- the name scope of the binding rule -------------------------------------
-
-
-def test_two_classes_may_each_define_a_method_of_the_same_name(tmp_path):
-    """A method name is a name inside its own class body."""
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class Music:\n"
-        "    @intent_handler('music_play.intent')\n"
-        "    def handle_play(self, message):\n"
-        "        return 1\n"
-        "\n"
-        "class Video:\n"
-        "    @intent_handler('video_play.intent')\n"
-        "    def handle_play(self, message):\n"
-        "        return 2\n"))
-    assert lint_skill_source(tmp_path) == []
-
-
-def test_a_delegate_is_not_matched_across_a_class_boundary(tmp_path):
-    """Unrelated.handle_thing carries no decorator and is Unrelated's own
-    helper. Matching it against Outer.handle_thing advises deleting a working
-    handler."""
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class Outer:\n"
-        "    @intent_handler('outer.intent')\n"
-        "    def handle_thing(self, message):\n"
-        "        return 1\n"
-        "\n"
-        "class Unrelated:\n"
-        "    @intent_handler('unrelated.intent')\n"
-        "    def handle_other(self, message):\n"
-        "        return self.handle_thing(message)\n"
-        "\n"
-        "    def handle_thing(self, message):\n"
-        "        return 2\n"))
-    assert lint_skill_source(tmp_path) == []
-
-
-def test_a_delegate_inside_one_class_is_still_an_error(tmp_path):
-    """The control for the two tests above: the same shape, one class."""
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class S:\n"
-        "    @intent_handler('outer.intent')\n"
-        "    def handle_thing(self, message):\n"
-        "        return 1\n"
-        "\n"
-        "    @intent_handler('other.intent')\n"
-        "    def handle_other(self, message):\n"
-        "        return self.handle_thing(message)\n"))
-    errors = _errors(lint_skill_source(tmp_path))
-    assert len(errors) == 1
-    assert "handle_other() does nothing but call handle_thing()" \
-        in errors[0].message
-
-
-def test_a_module_level_handler_is_read_in_the_module_scope(tmp_path):
-    """Scoping per class must not drop a plain decorated function."""
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "@intent_handler('a.intent')\n"
-        "@intent_handler('b.intent')\n"
-        "def handle_a(message):\n"
-        "    return 1\n"))
-    errors = _errors(lint_skill_source(tmp_path))
-    assert len(errors) == 1
-    assert "stacked on handle_a() (a.intent, b.intent)" in errors[0].message
-
-
-# --- a keyword registration beside a template one (OVOS-INTENT-3 §2) --------
-
-
-def test_a_keyword_and_a_template_registration_on_one_method_are_permitted(
-        tmp_path):
-    """OVOS-INTENT-3 §2: "An intent MAY carry one registration per method —
-    two training-data representations of the same handler"."""
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class S:\n"
-        "    @intent_handler(IntentBuilder('PlayIntent').require('Play'))\n"
-        "    @intent_handler('play.intent')\n"
-        "    def handle_play(self, message):\n"
-        "        return 1\n"))
-    assert lint_skill_source(tmp_path) == []
-
-
-def test_two_template_registrations_on_one_method_are_refused(tmp_path):
-    """The other half of §2: a second template registration for one intent is
-    refused by OVOS-INTENT-3 §8."""
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class S:\n"
-        "    @intent_handler('play.intent')\n"
-        "    @intent_handler('play_alt.intent')\n"
-        "    def handle_play(self, message):\n"
-        "        return 1\n"))
-    errors = _errors(lint_skill_source(tmp_path))
-    assert len(errors) == 1
-    assert errors[0].message == (
-        "duplicate intent definition: 2 template registrations are stacked "
-        "on handle_play() (play.intent, play_alt.intent) — OVOS-INTENT-3 §8 "
-        "allows at most one registration per method per intent. Fold the "
-        "templates into one .intent file and keep one decorator")
-
-
-def test_two_keyword_registrations_on_one_method_are_not_counted(tmp_path):
-    """Neither decorator names a template resource, so the template rule has
-    nothing to count and the advice would be impossible to follow."""
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class S:\n"
-        "    @intent_handler(IntentBuilder('A').require('A'))\n"
-        "    @intent_handler(IntentBuilder('B').require('B'))\n"
-        "    def handle_play(self, message):\n"
-        "        return 1\n"))
-    assert lint_skill_source(tmp_path) == []
-
-
-# --- the clause citations ---------------------------------------------------
-
-
-def test_the_file_rule_cites_no_clause(tmp_path):
-    """OVOS-INTENT-2 §4.1 makes the base name the intent name; it does not
-    forbid a second file. The file rule is a project policy."""
-    locale = tmp_path / "locale"
-    _write(locale / "en-US" / "create_alarm.intent", "wake me\n")
-    _write(locale / "en-US" / "create_alarm_alt.intent", "wake me up\n")
-    errors = [f for f in _errors(lint_locale(locale))
-              if "duplicate intent definition" in f.message]
-    assert len(errors) == 1
-    assert "OVOS-INTENT" not in errors[0].message
-
-
-def test_the_binding_rule_cites_the_registration_clause(tmp_path):
-    source = tmp_path / "skill" / "__init__.py"
-    _write(source, (
-        "class S:\n"
-        "    @intent_handler('a.intent')\n"
-        "    def handle_a(self, message):\n"
-        "        return 1\n"
-        "\n"
-        "    @intent_handler('b.intent')\n"
-        "    def handle_b(self, message):\n"
-        "        return self.handle_a(message)\n"))
-    errors = _errors(lint_skill_source(tmp_path))
-    assert len(errors) == 1
-    assert errors[0].message.endswith("(OVOS-INTENT-3 §8)")
-    assert "§4.1" not in errors[0].message
-
-
-# --- what the source walk skips ---------------------------------------------
-
-
-@pytest.mark.parametrize("skipped", [
-    "test", "tests", "env/lib/python3.11/site-packages", ".venv", "venv",
-    ".env", "virtualenv", ".direnv", "build", "dist",
-])
-def test_the_source_walk_skips_foreign_python(tmp_path, skipped):
-    """A finding in a checked-out environment, in vendored code, or in the
-    skill's test fixtures is about somebody else's file."""
-    stacked = ("class S:\n"
-               "    @intent_handler('a.intent')\n"
-               "    @intent_handler('b.intent')\n"
-               "    def handle_a(self, message):\n"
-               "        return 1\n")
-    _write(tmp_path / skipped / "mod.py", stacked)
-    assert lint_skill_source(tmp_path) == []
-
-
-def test_the_source_walk_still_reads_the_skill_itself(tmp_path):
-    """The control: the same file outside a skipped directory is reported."""
-    _write(tmp_path / "ovos_skill_x" / "__init__.py",
-           ("class S:\n"
-            "    @intent_handler('a.intent')\n"
-            "    @intent_handler('b.intent')\n"
-            "    def handle_a(self, message):\n"
-            "        return 1\n"))
-    assert len(_errors(lint_skill_source(tmp_path))) == 1
-
-
-def test_the_cli_exit_matches_the_base_run_when_a_venv_is_present(
+def test_cli_scans_the_skill_source_and_fails_on_a_repeated_registration(
         tmp_path, capsys):
-    """`ovos-spec-lint locale` from a repository root must not fail a build
-    because a virtual environment or a test tree is checked out beside it."""
-    _write(tmp_path / "locale" / "en-US" / "play.intent", "play {query}\n")
-    stacked = ("class S:\n"
-               "    @intent_handler('a.intent')\n"
-               "    @intent_handler('b.intent')\n"
-               "    def handle_a(self, message):\n"
-               "        return 1\n")
-    _write(tmp_path / "test" / "test_fake.py", stacked)
-    _write(tmp_path / "env" / "lib" / "python3.11" / "site-packages"
-           / "third" / "mod.py", stacked)
-    target = str(tmp_path / "locale")
-    assert main([target]) == 0
-    assert main([target, "--skill-source", ""]) == 0
+    locale = tmp_path / "locale"
+    _write(locale / "en-US" / "go.intent", "go\n")
+    (tmp_path / "skill.py").write_text(
+        "@intent_handler('go.intent')\n"
+        "@intent_handler('go.intent')\n"
+        "def go(self, message): pass\n", encoding="utf-8")
+    assert main([str(locale)]) == 1
+    assert "1 error(s), 0 warning(s)" in capsys.readouterr().out
+    assert main([str(locale), "--skill-source", ""]) == 0

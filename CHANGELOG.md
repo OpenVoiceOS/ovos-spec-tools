@@ -1,5 +1,148 @@
 # Changelog
 
+## [1.18.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.18.0a1) (2026-12-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.2a2...1.18.0a1)
+
+**Merged pull requests:**
+
+- feat\(resources\): LocaleResources langs argument snapshots chosen languages [\#196](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/196) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.17.2a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.2a2) (2026-12-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.2a1...1.17.2a2)
+
+**Merged pull requests:**
+
+- docs: README, docs index, navigation and agent hints [\#202](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/202) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.17.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.2a1) (2026-11-27)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.1a2...1.17.2a1)
+
+**Merged pull requests:**
+
+- fix\(deps\): require linguatag 0.4.0a1, the first release the language tests pass on [\#200](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/200) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.17.1a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.1a2) (2026-11-19)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.1a1...1.17.1a2)
+
+**Merged pull requests:**
+
+- test: assert language matching through public linguatag names [\#198](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/198) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.17.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.1a1) (2026-11-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.0a1...1.17.1a1)
+
+**Merged pull requests:**
+
+- fix: require linguatag 0.1.2a1 so an exact tag wins a closest\_lang tie [\#194](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/194) ([JarbasAl](https://github.com/JarbasAl))
+
+## [1.17.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.0a1) (2026-11-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.16.2a1...1.17.0a1)
+
+**Merged pull requests:**
+
+- feat: re-export linguatag for language-tag matching [\#192](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/192) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.16.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.16.2a1) (2026-10-28)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.16.1a1...1.16.2a1)
+
+**Merged pull requests:**
+
+- fix: a character of an unspaced script is a word [\#190](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/190) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.16.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.16.1a1) (2026-10-28)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.16.0a1...1.16.1a1)
+
+**Merged pull requests:**
+
+- fix: fold punctuation of any script, and separate the words it joined [\#166](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/166) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.16.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.16.0a1) (2026-10-11)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.15.2a1...1.16.0a1)
+
+**Merged pull requests:**
+
+- feat: the .required role, required keywords and derived required slots [\#186](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/186) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.15.2a1) (2026-10-08)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.15.1a1...1.15.2a1)
+
+**Merged pull requests:**
+
+- fix: the adjacent-slot rule of §3.6 is input-direction only [\#161](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/161) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.15.1a1) (2026-10-08)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.15.0a1...1.15.1a1)
+
+**Merged pull requests:**
+
+- fix: Message.response\(\) warns on an undefined §5.3 shorthand instead of raising [\#183](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/183) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [1.15.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.15.0a1) (2026-10-06)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.14.0a8...1.15.0a1)
+
+**Merged pull requests:**
+
+- feat: Arabic varieties fall back to Modern Standard Arabic [\#181](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/181) ([JarbasAl](https://github.com/JarbasAl))
+
+## [1.14.0a8](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.14.0a8) (2026-10-01)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.14.0a7...1.14.0a8)
+
+**Merged pull requests:**
+
+- translate\(kab\): update agenda.dialog [\#171](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/171) ([ovos-localize[bot]](https://github.com/apps/ovos-localize))
+
+## [1.14.0a7](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.14.0a7) (2026-10-01)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.14.0a6...1.14.0a7)
+
+## [1.14.0a6](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.14.0a6) (2026-10-01)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.14.0a5...1.14.0a6)
+
+## [1.14.0a5](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.14.0a5) (2026-10-01)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.14.0a4...1.14.0a5)
+
+## [1.14.0a4](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.14.0a4) (2026-10-01)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.14.0a3...1.14.0a4)
+
+**Merged pull requests:**
+
+- translate\(kab\): update single\_branch.intent [\#173](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/173) ([ovos-localize[bot]](https://github.com/apps/ovos-localize))
+
+## [1.14.0a3](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.14.0a3) (2026-10-01)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.14.0a2...1.14.0a3)
+
+**Merged pull requests:**
+
+- translate\(kab\): update unbalanced.intent [\#172](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/172) ([ovos-localize[bot]](https://github.com/apps/ovos-localize))
+
+## [1.14.0a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.14.0a2) (2026-10-01)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.14.0a1...1.14.0a2)
+
+**Merged pull requests:**
+
+- translate\(kab\): update greet.intent [\#170](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/170) ([ovos-localize[bot]](https://github.com/apps/ovos-localize))
+- translate\(kab\): update greeting.voc [\#169](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/169) ([ovos-localize[bot]](https://github.com/apps/ovos-localize))
+- translate\(kab\): update weather.dialog [\#168](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/168) ([ovos-localize[bot]](https://github.com/apps/ovos-localize))
+- translate\(kab\): update play.intent [\#167](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/167) ([ovos-localize[bot]](https://github.com/apps/ovos-localize))
+
 ## [1.14.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.14.0a1) (2026-09-28)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.13.1a3...1.14.0a1)
@@ -53,7 +196,6 @@
 **Merged pull requests:**
 
 - fix: the malformed-field warning names the wire type it got [\#150](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/150) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
-- Preload installed locale resources and keep user overrides live [\#95](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/95) ([goldyfruit](https://github.com/goldyfruit))
 
 ## [1.12.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.12.0a1) (2026-09-09)
 
@@ -203,10 +345,6 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.8.0a1...1.8.0a2)
 
-**Merged pull requests:**
-
-- docs: cross-link the technical manual [\#94](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/94) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.8.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.8.0a1) (2026-08-17)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.7.0a3...1.8.0a1)
@@ -255,138 +393,69 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.6.0a2...1.6.1a1)
 
-**Merged pull requests:**
-
-- fix: remove Session.extras \(unreviewed, zero consumers, not in SESSION-1\) [\#97](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/97) ([JarbasAl](https://github.com/JarbasAl))
-- fix: accept a language distance equal to the threshold [\#96](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/96) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.6.0a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.6.0a2) (2026-08-01)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.6.0a1...1.6.0a2)
-
-**Merged pull requests:**
-
-- refactor: drop the intent alias registry, keep the two pure helpers [\#92](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/92) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.6.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.6.0a1) (2026-08-01)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.5.1a3...1.6.0a1)
 
-**Merged pull requests:**
-
-- feat: intent-topic compat helpers — canonical/legacy aliasing per MSG-1/INTENT-4 [\#88](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/88) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.5.1a3](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.5.1a3) (2026-08-01)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.5.1a2...1.5.1a3)
-
-**Merged pull requests:**
-
-- docs: rewrite README in Simplified Technical English [\#89](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/89) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.5.1a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.5.1a2) (2026-07-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.5.1a1...1.5.1a2)
 
-**Merged pull requests:**
-
-- test: strengthen intent\_context decay/cap primitive coverage \(OVOS-CONTEXT-1\) [\#86](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/86) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.5.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.5.1a1) (2026-07-17)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.5.0a1...1.5.1a1)
-
-**Merged pull requests:**
-
-- fix: make SessionManager registry lock reentrant [\#84](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/84) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.5.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.5.0a1) (2026-07-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.4.1a1...1.5.0a1)
 
-**Merged pull requests:**
-
-- feat: context\_slot\_candidates — CONTEXT-1 §7 pre-match slot injection [\#79](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/79) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.4.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.4.1a1) (2026-07-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.4.0a1...1.4.1a1)
-
-**Merged pull requests:**
-
-- fix: recognize .blacklist paired with .entity/{slot} for slot-value exclusion [\#80](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/80) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.4.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.4.0a1) (2026-07-02)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.3.0a1...1.4.0a1)
 
-**Merged pull requests:**
-
-- feat: OVOS-CONTEXT-1 gating & decay helpers \(shared\) [\#77](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/77) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.3.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.3.0a1) (2026-07-02)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.2.3a1...1.3.0a1)
-
-**Merged pull requests:**
-
-- feat: bridge per-skill `<skill_id>:stop` to legacy `<skill_id>.stop` [\#75](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/75) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.2.3a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.2.3a1) (2026-06-29)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.2.2a1...1.2.3a1)
 
-**Merged pull requests:**
-
-- fix: reply/response honour an explicit session in context= [\#73](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/73) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.2.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.2.2a1) (2026-06-29)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.2.1a1...1.2.2a1)
-
-**Merged pull requests:**
-
-- fix: default session folds like any session \(drop owner-only reservation\) [\#71](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/71) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.2.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.2.1a1) (2026-06-29)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.2.0a1...1.2.1a1)
 
-**Merged pull requests:**
-
-- fix: default session single source of truth \(sessions dict\) [\#69](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/69) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.2.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.2.0a1) (2026-06-29)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.1.0a1...1.2.0a1)
-
-**Merged pull requests:**
-
-- feat: SessionManager singleton registry + forward/reply session stamping [\#67](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/67) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.1.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.1.0a1) (2026-06-28)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.0.0a1...1.1.0a1)
 
-**Merged pull requests:**
-
-- feat: complete SpecMessage with all spec-defined bus topics [\#65](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/65) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.0.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.0.0a1) (2026-06-28)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/0.18.0a1...1.0.0a1)
 
-**Breaking changes:**
-
-- fix!: drop handler-trio from the namespace migration bridge \(orchestrator-owned\) [\#63](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/63) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.18.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/0.18.0a1) (2026-06-27)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/0.17.3a1...0.18.0a1)
-
-**Merged pull requests:**
-
-- feat: make Session and Message hashable [\#61](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/61) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.17.3a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/0.17.3a1) (2026-06-27)
 

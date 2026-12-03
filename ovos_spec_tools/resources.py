@@ -2,15 +2,16 @@
 
 This module is the reference implementation of the loader of OVOS-INTENT-2: it
 discovers a skill's locale resource files, reads them with the common reader
-(§3), and loads each of the six resource roles per its format (§4).
+(§3), and loads each of the seven resource roles per its format (§4).
 
-The six roles, by extension:
+The seven roles, by extension:
 
 - ``.intent`` — slot-bearing intent training samples;
 - ``.dialog`` — slot-bearing spoken-response phrases;
 - ``.entity`` — slot-free example values for a slot;
 - ``.voc`` — slot-free vocabulary;
 - ``.blacklist`` — slot-free intent-suppression phrases;
+- ``.required`` — slot-free required keywords of one intent (§4.5);
 - ``.prompt`` — a whole-file plain-text language-model prompt (§4.4).
 
 The user-data path of the override precedence (§2.1) is **assistant-defined**;
@@ -23,6 +24,10 @@ serves every language the skill ships.
 from __future__ import annotations
 
 import logging
+import re
+import string
+import unicodedata
+from functools import lru_cache
 
 from pathlib import Path
 from typing import (Callable, Dict, Iterator, List, Optional, Sequence, Set,
@@ -45,6 +50,8 @@ __all__ = [
     "normalize_for_match",
     "read_resource_file",
     "read_prompt_file",
+    "required_keywords_reject",
+    "split_unspaced",
     "strip_samples",
     "utterance_contains",
     "SLOT_BEARING_ROLES",
@@ -52,12 +59,12 @@ __all__ = [
     "PROMPT_ROLE",
 ]
 
-# Resource roles, by file extension (OVOS-INTENT-2 §1). The five template
+# Resource roles, by file extension (OVOS-INTENT-2 §1). The six template
 # roles are line-oriented; `.prompt` is a single whole-file document (§4.4).
 _log = logging.getLogger(__name__)
 
 SLOT_BEARING_ROLES = (".intent", ".dialog")
-SLOT_FREE_ROLES = (".entity", ".voc", ".blacklist")
+SLOT_FREE_ROLES = (".entity", ".voc", ".blacklist", ".required")
 PROMPT_ROLE = ".prompt"
 
 # A resolver maps a requested language and the available language tags to the
@@ -279,6 +286,94 @@ def keyword_form(template_line: str,
     return options[0], options[1:]
 
 
+# A mark INSIDE one word. OVOS-INTENT-2 §4.3 reads the same either way for
+# these (architecture, T-7149), so they are deleted and the word survives
+# whole: the apostrophe family, because §2's "punctuation and apostrophe
+# stripping" sentence shows the authors expect `don't` to fold to one word and
+# because ASR output carries an apostrophe inconsistently; the interpuncts,
+# which are intra-word by definition (Catalan `pàl·lid`); and every `Pc`
+# connector, whose Unicode category means exactly "connects two things into
+# one", which is also what keeps `look_alike` one token. The geresh family
+# joins them, because it writes a sound the Hebrew alphabet lacks inside a word
+# and because it marks an acronym inside one word. Every `Pd` dash joins them
+# too, decided by Unicode category, so a dash a later Unicode version adds
+# needs no edit here: `x-ray` and `e-mail` match the unhyphenated spelling an
+# ASR writes, and a downstream content filter reads `por-n` as one word.
+_INTRA_WORD_MARKS = frozenset(
+    "\u055a"   # ՚ Armenian apostrophe
+    "\u05f3"   # ׳ Hebrew geresh
+    "\u05f4"   # ״ Hebrew gershayim
+    "\u0387"   # · Greek ano teleia, which NFD-decomposes to U+00B7
+    "\u0027"   # ' apostrophe
+    "\u2019"   # ’ right single quotation mark, the typographic apostrophe
+    "\u02bc"   # ʼ modifier letter apostrophe
+    "\u00b7"   # · middle dot
+    "\u2027"   # ‧ hyphenation point
+)
+
+
+@lru_cache(maxsize=None)
+def _punctuation_fold(char: str) -> Optional[str]:
+    """How *char* folds: ``None`` to delete it, ``" "`` to separate, else keep.
+
+    OVOS-INTENT-2 §4.3 defines occurrence over **words**:
+
+        A blacklist phrase **occurs** in an utterance when its words appear
+        there as a **contiguous sequence of whole words** — a token
+        subsequence, not a raw substring (the phrase ``art`` does not occur
+        within the word ``start``).
+
+    OVOS-INTENT-3 §4.1 adopts the identical notion for vocabularies. The rule
+    is about words, so a fold MUST NOT let a dropped character join two words
+    into one token (architecture, T-7149). Deleting the comma in
+    ``بله،ممنون`` fuses two words into ``بلهممنون`` and the tool then reports
+    that ``ممنون`` does not occur — the ``start`` answer for a text that is not
+    ``start``. A missed blacklist phrase defeats a hard, score-independent
+    rejection, and a missed slot-value exclusion turns into a ``MUST NOT bind``
+    the engine violates, so this is conformance and not a preference.
+
+    Therefore a word-separating mark becomes a **space**, and the caller
+    collapses runs of whitespace. Deletion is kept only for a mark that lives
+    inside one word (:data:`_INTRA_WORD_MARKS`, the ``Pc`` connectors and the
+    ``Pd`` dashes), where §4.3's answer is the same either way. A dash is a
+    deletion because the hyphenated and the unhyphenated spelling of one word
+    must match each other: an ASR writes ``xray`` where a template carries
+    ``x-ray``, and a downstream content filter reads ``por-n`` as one word.
+    U+2212 MINUS SIGN is ``Sm`` and is outside this test, so arithmetic text
+    keeps it.
+
+    U+0387 GREEK ANO TELEIA is listed in :data:`_INTRA_WORD_MARKS` beside
+    U+00B7 MIDDLE DOT, which it canonically decomposes to. The caller runs the
+    NFD diacritic pass first, so without that entry the ``strip_diacritics``
+    flag would decide how this one character folds.
+
+    The two tests that decide "is this punctuation at all" are unioned,
+    because neither alone is the clause:
+
+    - every Unicode ``P*`` category (``Pc Pd Ps Pe Pi Pf Po``), which is
+      punctuation in any script, so ``؟`` (U+061F), ``۔`` (U+06D4), ``।``
+      (U+0964), ``。`` (U+3002) and ``？`` (U+FF1F) are covered;
+    - :data:`string.punctuation`, which adds the ASCII characters Unicode
+      files under ``S*`` rather than ``P*`` — ``$ + < = > ^ | ~ `` — and
+      OVOS-INTENT-1 §2 names ``( ) [ ] { } | < >`` itself as characters that
+      "**cannot occur as literal input**".
+
+    A character outside both is kept, and two kinds rely on that. A combining
+    mark is ``M*`` and belongs to the diacritic fold. A format character is
+    ``Cf``: U+200C, the zero-width non-joiner, is orthographic in Persian and
+    Urdu, where ``می‌کنم`` is two parts a reader needs kept apart, so folding
+    it would join words the language separates.
+    """
+    if char in _INTRA_WORD_MARKS:
+        return None
+    category = unicodedata.category(char)
+    if category in ("Pc", "Pd"):
+        return None
+    if category.startswith("P") or char in string.punctuation:
+        return " "
+    return char
+
+
 def normalize_for_match(text: str, *,
                         strip_diacritics: bool = True,
                         strip_punct: bool = True) -> str:
@@ -290,9 +385,15 @@ def normalize_for_match(text: str, *,
     - ``strip_diacritics=True`` (default) decomposes combining marks (NFD)
       and drops them — ``"olá"`` becomes ``"ola"``, ``"über"`` becomes
       ``"uber"`` — so the comparison is accent-insensitive.
-    - ``strip_punct=True`` (default) removes ASCII punctuation outside
-      ``{slot}`` spans. A whole ``{...}`` span, including its interior, is
-      preserved verbatim so a slot marker survives a pre-render pass intact.
+    - ``strip_punct=True`` (default) folds punctuation of any script outside
+      ``{slot}`` spans, per :func:`_punctuation_fold`: a word-separating mark
+      becomes a **space** and runs of whitespace are then collapsed, so
+      ``yes,please`` folds to ``yes please`` and the two words stay two words
+      (OVOS-INTENT-2 §4.3). A mark inside one word is deleted instead — an
+      apostrophe, a ``Pc`` connector or a ``Pd`` dash — so ``don't`` folds to
+      ``dont`` and ``x-ray`` folds to ``xray``. A whole
+      ``{...}`` span, including its interior, is preserved verbatim so a slot
+      marker survives a pre-render pass intact.
       This matters because the slot-name charset (OVOS-INTENT-1 §3.4,
       ``[a-z][a-z0-9_]*``) includes ``_``, which is itself ASCII punctuation
       (in ``string.punctuation``) — stripping it out of ``{requested_color}``
@@ -310,13 +411,16 @@ def normalize_for_match(text: str, *,
     Args:
         text: the string to normalize.
         strip_diacritics: fold combining marks via NFD decomposition.
-        strip_punct: drop ASCII punctuation outside ``{...}`` spans.
+        strip_punct: fold punctuation of any script outside ``{...}`` spans
+            (word separators to a space, intra-word marks deleted).
 
     Returns:
-        The normalized, lowercased, whitespace-trimmed string.
+        The normalized, lowercased, whitespace-trimmed string. It is
+        single-spaced when ``strip_punct`` is true, outside a ``{...}`` span;
+        with ``strip_punct=False`` an interior run of whitespace survives as
+        the input wrote it.
     """
     import re
-    import unicodedata
     text = text.strip().lower()
     if strip_diacritics:
         # Shield {...} spans from diacritic folding too, for consistency with
@@ -333,15 +437,51 @@ def normalize_for_match(text: str, *,
             for part in parts
         )
     if strip_punct:
-        import string
-        rm_chars = set(string.punctuation)
         parts = re.split(r"(\{[^{}]*\})", text)
         text = "".join(
             part if part.startswith("{") and part.endswith("}") else
-            "".join(c for c in part if c not in rm_chars)
+            # §4.3 counts words, so the space a separator left is
+            # load-bearing; collapse the runs it created (and any the input
+            # already had) so the result is the single-space form
+            # OVOS-INTENT-1 §2 describes. The collapse is per part, because a
+            # {...} span keeps its interior verbatim.
+            re.sub(r"\s+", " ",
+                   "".join(folded for c in part
+                           if (folded := _punctuation_fold(c)) is not None))
             for part in parts
         )
+        text = text.strip()
     return text
+
+
+#: One character of Han, Hiragana, Katakana, Thai, Lao, Khmer or Myanmar:
+#: the scripts that do not separate words with spaces (OVOS-INTENT-2 §4.3).
+_UNSPACED_CHAR = re.compile(
+    "([\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u19e0-\u19ff"
+    "\u2e80-\u2fdf\u3005\u3007\u3021-\u3029\u3038-\u303b"
+    "\u3041-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff"
+    "\uf900-\ufaff\uff66-\uff9f\U00020000-\U000323af])")
+
+
+def split_unspaced(text: str) -> str:
+    """``text`` with each character of an unspaced script as its own word.
+
+    OVOS-INTENT-2 §4.3 counts whole words. Han, Hiragana, Katakana, Thai,
+    Lao, Khmer and Myanmar do not separate words with spaces, so there each
+    character is a word: ``"在WordNet中"`` gives ``"在 WordNet 中"``. The
+    result is single-spaced. Text with no such character is returned
+    unchanged, so a whitespace-delimited match on both sides of the
+    comparison follows the §4.3 rule in every script.
+
+    Args:
+        text: an utterance or a phrase, normalized the same way.
+
+    Returns:
+        ``text`` with a space between every two words.
+    """
+    if not _UNSPACED_CHAR.search(text):
+        return text
+    return " ".join(_UNSPACED_CHAR.sub(r" \1 ", text).split())
 
 
 def utterance_contains(utterance: str, samples: Sequence[str],
@@ -361,7 +501,8 @@ def utterance_contains(utterance: str, samples: Sequence[str],
     forward each one as required by the target language.
 
     The default whole-word (non-``exact``) mode implements the
-    OVOS-INTENT-2 §4.3 occurrence rule used for ``.voc``/``.blacklist`` testing:
+    OVOS-INTENT-2 §4.3 occurrence rule used for ``.voc``/``.blacklist`` testing,
+    and for ``.required`` testing (§4.5):
     a phrase "occurs" when its words appear "as a contiguous sequence of whole
     words … not a raw substring" — which is why ``art`` does not match within
     ``start``.
@@ -389,7 +530,8 @@ def utterance_contains(utterance: str, samples: Sequence[str],
     norm_samples = [norm(s) for s in samples]
     if exact:
         return any(s and s == utt for s in norm_samples)
-    import re
+    utt = split_unspaced(utt)
+    norm_samples = [split_unspaced(s) for s in norm_samples]
     # `(?<!\w)...(?!\w)` is whole-word like `\b...\b` but also matches
     # samples that begin or end in non-word characters (e.g. ``c++``).
     return any(
@@ -397,6 +539,42 @@ def utterance_contains(utterance: str, samples: Sequence[str],
             r"(?<!\w)" + re.escape(s) + r"(?!\w)", utt) is not None
         for s in norm_samples
     )
+
+
+def required_keywords_reject(utterance: str,
+                             required_keywords: Sequence[str],
+                             *,
+                             strip_diacritics: bool = True,
+                             strip_punct: bool = True) -> bool:
+    """True iff ``required_keywords`` suppresses its intent for ``utterance``.
+
+    OVOS-INTENT-2 §4.5: "If **no** keyword from the set occurs in the user's
+    utterance, that intent is suppressed — a **hard, score-independent
+    rejection**". A keyword occurs by the occurrence rule of §4.3, a
+    contiguous sequence of whole words, which :func:`utterance_contains`
+    implements. This is the ``.blacklist`` test with the logic inverted: a
+    blacklist rejects when any phrase occurs, a ``.required`` rejects when
+    none occurs.
+
+    An empty keyword set is no requirement and never rejects
+    (OVOS-INTENT-4 §6.1: "An empty ``required_keywords`` means no keyword
+    requirement, never a requirement that cannot be met").
+
+    Args:
+        utterance: the (ASR-normalized) text to test.
+        required_keywords: the intent's expanded ``.required`` set, as
+            :meth:`LocaleResources.load_required_keywords` returns it.
+        strip_diacritics: forwarded to :func:`normalize_for_match`.
+        strip_punct: forwarded to :func:`normalize_for_match`.
+
+    Returns:
+        ``True`` when the intent must not match ``utterance``.
+    """
+    if not required_keywords:
+        return False
+    return not utterance_contains(utterance, required_keywords,
+                                  strip_diacritics=strip_diacritics,
+                                  strip_punct=strip_punct)
 
 
 def strip_samples(utterance: str, samples: Sequence[str]) -> str:
@@ -471,27 +649,33 @@ class LocaleResources:
     Skill and core resources are installed with their owning packages and are
     therefore snapshotted at construction. Their file contents, resource
     index, dialogs, and prompts remain in memory for the lifetime of this
-    instance. Valid expanded results are also precomputed when no user tree is
-    configured. With a user tree, expansion is repeated against its live files
-    on each call. Recreate the instance after changing installed resources;
-    package-owned data intentionally has no refresh operation. An optional
-    user resource tree stays live, so creating, editing, or removing a user
-    override takes effect without restarting the process.
+    instance. When ``langs`` is given, construction snapshots the language
+    directories those tags resolve to, and the directories those names
+    resolve to in the other sources. A request that resolves outside the
+    snapshot raises :class:`LookupError`. Valid expanded results are also
+    precomputed when no user tree is configured. With a user tree, expansion
+    is repeated against its live files on each call. Recreate the
+    instance after changing installed resources; package-owned data
+    intentionally has no refresh operation. An optional user resource tree
+    stays live, so creating, editing, or removing a user override takes
+    effect without restarting the process.
 
     When the requested language has no directory, a **smart language fallback**
     (OVOS-INTENT-2 §2.2, non-normative) selects the nearest available language.
     Resolution is done by :func:`ovos_spec_tools.language.closest_lang` and is
     cached per static source and requested language, so one instance serves
     different languages — and different fallbacks — without repeating static
-    directory discovery. The fallback needs the optional ``langcodes``
-    dependency; without it, only exact tags resolve.
+    directory discovery. The optional ``langcodes`` dependency gives the full
+    CLDR distance; without it, a coarse language, script and region
+    comparison ranks the fallback.
     """
 
     def __init__(self, skill_locale: str,
                  core_locale: Optional[str] = None,
                  user_locale: Optional[str] = None,
                  lang_resolver: Optional[LanguageResolver] = None,
-                 max_language_distance: int = DEFAULT_MAX_LANGUAGE_DISTANCE):
+                 max_language_distance: int = DEFAULT_MAX_LANGUAGE_DISTANCE,
+                 langs: Optional[Sequence[str]] = None):
         """
         Args:
             skill_locale: path to the skill's ``locale/`` directory.
@@ -504,7 +688,14 @@ class LocaleResources:
             max_language_distance: passed to the resolver — the fallback
                 accepts a language whose tag distance is **below** this
                 (default 10, §2.2). ``0`` disables the fallback.
+            langs: snapshot the skill and core language directories these
+                tags resolve to, and the directories those names resolve to
+                in the other sources. ``None`` (default) snapshots every
+                language. A request that resolves outside the snapshot
+                raises :class:`LookupError`.
         """
+        if isinstance(langs, str):
+            raise TypeError(f"langs must be a list of tags, not {langs!r}")
         self._user_source = Path(user_locale) if user_locale is not None else None
         # Highest static precedence first (§2.1): skill, core.
         self._static_sources: List[Path] = [
@@ -537,9 +728,32 @@ class LocaleResources:
         ] = {}
         #: languages already expanded by :meth:`_preload_expanded_resources`
         self._preloaded_languages: Set[str] = set()
-        self._snapshot_static_sources()
+        self._langs: Optional[Tuple[str, ...]] = (
+            tuple(langs) if langs is not None else None)
+        #: source -> every language directory name, snapshotted or not
+        self._static_lang_names: Dict[Path, Tuple[str, ...]] = {}
+        for source in self._static_sources:
+            entries = source.iterdir() if source.is_dir() else ()
+            self._static_lang_names[source] = tuple(
+                sorted(d.name for d in entries if d.is_dir()))
+        #: the ``langs`` tags plus every directory name they resolve to
+        self._snapshot_langs: Tuple[str, ...] = ()
+        wanted: Optional[Set[str]] = None
+        if self._langs is not None:
+            # A load resolves one source's directory name against the other
+            # sources, so resolve the resolved names too until none is new.
+            tags = set(self._langs)
+            while True:
+                wanted = {self._resolve_lang(tag, names) for tag in tags
+                          for names in self._static_lang_names.values()}
+                wanted.discard(None)
+                if wanted <= tags:
+                    break
+                tags |= wanted
+            self._snapshot_langs = tuple(sorted(tags))
+        self._snapshot_static_sources(wanted)
 
-    def _snapshot_static_sources(self) -> None:
+    def _snapshot_static_sources(self, wanted: Optional[Set[str]]) -> None:
         """Eagerly read and index installed skill/core resource files once.
 
         Installed locale trees are package-owned and static for the instance
@@ -557,9 +771,10 @@ class LocaleResources:
                 Path, Dict[Tuple[str, str], Tuple[Path, ...]]
             ] = {}
             if source.is_dir():
-                for lang_dir in sorted(source.iterdir()):
-                    if not lang_dir.is_dir():
+                for name in self._static_lang_names[source]:
+                    if wanted is not None and name not in wanted:
                         continue
+                    lang_dir = source / name
                     lang_target = lang_dir.resolve()
                     if lang_target in indexes_by_target:
                         language_index[lang_dir.name] = indexes_by_target[
@@ -619,7 +834,7 @@ class LocaleResources:
         malformed resource must not take down an unrelated first lookup. The
         access that needs it still raises.
         """
-        expanded_roles = {".intent", ".entity", ".voc", ".blacklist"}
+        expanded_roles = {".intent", *SLOT_FREE_ROLES}
         requests = set()
         for source in self._static_sources:
             lang_name = self._static_lang_name(source, lang)
@@ -639,7 +854,25 @@ class LocaleResources:
         cache_key = (source, lang)
         if cache_key in self._static_language_cache:
             return self._static_language_cache[cache_key]
-        names = list(self._static_index[source])
+        resolved = self._resolve_lang(lang, self._static_lang_names[source])
+        if self._langs is not None:
+            if resolved is None:
+                target = standardize_lang(lang)
+                outside = (all(standardize_lang(name) != target
+                               for name in self._snapshot_langs)
+                           and self._resolve_lang(lang, self._snapshot_langs)
+                           is None)
+            else:
+                outside = resolved not in self._static_index[source]
+            if outside:
+                raise LookupError(
+                    f"language {lang!r} is outside this LocaleResources "
+                    f"snapshot, built with langs={list(self._langs)}")
+        self._static_language_cache[cache_key] = resolved
+        return resolved
+
+    def _resolve_lang(self, lang: str, names: Sequence[str]) -> Optional[str]:
+        """Resolve ``lang`` against available language names (§2.2)."""
         resolved = None
         if self._uses_default_lang_resolver:
             target = standardize_lang(lang)
@@ -660,7 +893,6 @@ class LocaleResources:
                         if standardize_lang(name) == match:
                             resolved = name
                             break
-        self._static_language_cache[cache_key] = resolved
         return resolved
 
     def _static_paths(self, source: Path, base_name: str, extension: str,
@@ -872,7 +1104,7 @@ class LocaleResources:
                          templates: Sequence[str]) -> frozenset:
         """WARN for every non-conformant template, and name the ones to skip.
 
-        The four input-direction roles are held to this (OVOS-INTENT-1 §2),
+        The input-direction roles are held to this (OVOS-INTENT-1 §2),
         and ``.dialog`` with them: OVOS-INTENT-2 §4.2 makes each ``.dialog``
         line a template whose metacharacters are structural, so a pipe there
         is not punctuation either. ``.prompt`` is out, being a whole-file
@@ -982,6 +1214,17 @@ class LocaleResources:
     def load_blacklist(self, base_name: str, lang: str) -> List[str]:
         """Load a ``.blacklist`` phrase set (§4.3)."""
         return self._load_expanded(base_name, ".blacklist", lang)
+
+    def load_required_keywords(self, base_name: str, lang: str) -> List[str]:
+        """Load a ``.required`` keyword set (§4.5).
+
+        The result is the union of the sample sets of all lines, the value an
+        intent's registration carries as ``required_keywords``
+        (OVOS-INTENT-4 §6.1). A ``.required`` is optional: a missing file
+        raises ``FileNotFoundError``, and the intent then has no keyword
+        requirement.
+        """
+        return self._load_expanded(base_name, ".required", lang)
 
     def load_dialog(self, base_name: str, lang: str) -> List[str]:
         """Load a ``.dialog`` as its list of phrase strings.

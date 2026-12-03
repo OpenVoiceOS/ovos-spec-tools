@@ -18,33 +18,37 @@ Clause map (which spec rule each rule enforces):
   obeys the slot-name rule (not beginning with a digit).
 - *not-a-BCP-47 directory* → OVOS-INTENT-2 §2 — "Language directories are named
   with BCP-47 language tags".
-- *``.rx`` regex resource* → deprecated — a regex resource is not one of the
-  defined roles, and the slot it captures belongs in an ``.intent`` template.
-  Reported at :data:`RX_SEVERITY`, a WARNING while skills still ship them, an
-  ERROR once they do not.
-- *legacy extension / unknown role* → OVOS-INTENT-2 §1 + §5 — only the six
+- *``.rx`` regex resource* → OVOS-INTENT-3 §4.4 — "defining an intent with
+  regular expressions is **recommended against**", and OVOS-INTENT-2 "defines
+  no regex resource role". A recommendation is not a MUST, so a ``.rx`` is a
+  :data:`WARNING`.
+- *legacy extension / unknown role* → OVOS-INTENT-2 §1 + §5 — only the seven
   defined roles exist; a loader "MUST NOT introduce additional resource file
   roles". Legacy Mycroft types are flagged, not parsed.
-- *named slot in a slot-free role* → OVOS-INTENT-2 §4.3 — ``.entity`` / ``.voc``
-  / ``.blacklist`` are slot-free.
+- *named slot in a slot-free role* → OVOS-INTENT-2 §4.3, §4.5 — ``.entity`` /
+  ``.voc`` / ``.blacklist`` / ``.required`` are slot-free.
 - *template syntax* → OVOS-INTENT-1 §3.6 (delegated to
-  :func:`~ovos_spec_tools.expansion.expand`).
+  :func:`~ovos_spec_tools.expansion.expand`). Two forms of §3.6 are scoped by
+  direction (§2): *adjacent slots* and *slot-only template* are reported for
+  the input-direction roles (``.intent``, ``.entity``, ``.voc``,
+  ``.blacklist``, ``.required``) only. A ``.dialog`` is output-direction and
+  caller-filled (§5.1, §6), so two of its slots may touch, a phrase may be a single slot, and
+  the linter reports neither.
 - *slot-set consistency* → OVOS-INTENT-2 §4.2 (``.dialog`` only): a ``.dialog``
   whose phrases declare different slot sets is an ERROR (the caller fills the
   slots of the rendered phrase, so all phrases must expose the same slots).
   ``.intent`` templates MAY declare different slot sets — their union is the
   intent's slot set (OVOS-INTENT-2 §4.1, OVOS-INTENT-3 §5.1) — and are NOT
   flagged.
-- *duplicate intent definition* → two shapes, and they rest on different
-  authority. The file rule (in :func:`lint_locale`) flags an ``.intent`` base
-  name ending in ``_alt``, ``_alias``, ``_extra`` or ``_2``..``_9``: a project
-  policy that keeps one intent's phrasings in one file. No clause forbids the
-  second file — under OVOS-INTENT-2 §4.1 the base name is the intent name, so
-  the two files are two conformant intent names. The source rule (in
-  :func:`lint_skill_source`) flags a second template registration on one
-  method — several resource-naming ``@intent_handler`` decorators, or a
-  handler whose whole body calls another handler — which OVOS-INTENT-3 §8
-  refuses: "at most one registration per method per intent".
+- *``_alt``-style ``.intent`` name* → project lint policy, not a spec clause.
+  OVOS-INTENT-2 §4.1 makes the base name the intent name, so
+  ``create_alarm_alt.intent`` is a conformant second intent. The policy keeps
+  one intent's phrasings in one file; the finding is a :data:`WARNING`.
+- *one resource registered twice on one method* → OVOS-INTENT-3 §8 — "at most
+  one registration per method per intent". Reported by
+  :func:`lint_skill_source` as an ERROR. Stacked decorators that name
+  different resources are different intents, and a handler that calls another
+  handler is a second method, so neither is reported.
 - *unpaired ``.blacklist``* → OVOS-INTENT-2 §4.3 — a ``.blacklist`` pairs
   by base name with either an ``.intent`` (match suppression: "paired by base
   name with exactly one ``.intent``") or an ``.entity`` / ``{slot}`` /
@@ -52,15 +56,22 @@ Clause map (which spec rule each rule enforces):
   NOT fill that slot"). A ``.blacklist`` that matches neither is inert and
   is flagged; ``{slot}`` names declared inline in an ``.intent`` template
   count as a pairing target.
-- *required slot declared by no template* → OVOS-INTENT-3 §5.3 — "A required
-  slot MUST be declared by at least one template in the intent … a tool MUST
-  reject the definition at registration time." This is an intent-**definition**
-  rule, not a single-file rule: ``required_slots`` lives above the raw
-  ``.intent`` file. The locale linter (which sees only files) cannot enforce
-  it; the check is exposed as :func:`validate_required_slots` (raises) and
-  :func:`lint_required_slots` (returns a :class:`Finding`) for the
-  registration/loading path that has both the ``required_slots`` list and the
-  templates in hand.
+- *unpaired ``.required``* → OVOS-INTENT-2 §4.5 — "A ``.required`` pairs only
+  with an ``.intent``"; one with no ``.intent`` of its base name constrains
+  nothing and is flagged.
+- *sample with no required keyword* → OVOS-INTENT-2 §4.5 — "A sample with no
+  slots and no required keyword can never match. A linter **SHOULD** flag each
+  such sample." Each one is a :data:`WARNING` on the ``.intent``; the file is
+  not malformed on its account.
+- *required slot declared by no template* → OVOS-INTENT-3 §5.3 — "A
+  ``required_slots`` entry that no template declares is malformed: the intent
+  can never match, and a tool MUST reject the definition at registration
+  time." This is a registration rule, not a single-file rule: a locale has no
+  ``required_slots`` list, because the required slots follow from the
+  templates (:func:`derive_required_slots`). The check is exposed as
+  :func:`validate_required_slots` (raises) and :func:`lint_required_slots`
+  (returns a :class:`Finding`) for the registration path that has both the
+  ``required_slots`` list and the templates in hand.
 
 Exposed as the ``ovos-spec-lint`` command::
 
@@ -68,8 +79,8 @@ Exposed as the ``ovos-spec-lint`` command::
 
 The argument may be a ``locale/`` directory (every language subdirectory is
 checked) or a single ``<lang>/`` directory. The parent of that target is also
-read as the skill's Python source, for the duplicate-binding rule; give
-``--skill-source`` another path, or an empty one to switch that rule off.
+read as the skill's Python source (:func:`lint_skill_source`); give
+``--skill-source`` another path, or an empty one to switch that scan off.
 
 The ``--spec-version`` option additionally flags features newer than a target
 OVOS spec version, for skills that must run on older deployments:
@@ -77,7 +88,8 @@ OVOS spec version, for skills that must run on older deployments:
 - **0** — the legacy, undocumented Mycroft/OVOS de-facto behaviour;
 - **1** — the formalized specs; adds the ``.blacklist`` role;
 - **2** — adds ``<name>`` inline vocabulary references;
-- **3** — adds the ``.prompt`` role.
+- **3** — adds the ``.prompt`` role;
+- **4** — adds the ``.required`` role.
 """
 from __future__ import annotations
 
@@ -87,13 +99,18 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from collections import Counter
 from typing import Dict, List, Optional, Sequence
 
 from ovos_spec_tools.expansion import (
+    INPUT_DIRECTION,
+    INPUT_DIRECTION_ROLES,
+    OUTPUT_DIRECTION,
     REGISTERED_TYPES,
     MalformedTemplate,
     expand,
     fold_double_braces,
+    iter_expand,
     strip_type_prefixes,
     bare_pipe_reason,
     BARE_PIPE_ROLES,
@@ -105,15 +122,16 @@ from ovos_spec_tools.resources import (
     read_prompt_file,
     read_resource_file,
     read_resource_file_numbered,
+    utterance_contains,
 )
 
 __all__ = [
     "Finding",
     "lint_locale",
     "lint_skill_source",
-    "RX_SEVERITY",
     "declared_slots",
     "declared_slot_types",
+    "derive_required_slots",
     "validate_required_slots",
     "lint_required_slots",
     "validate_slot_types",
@@ -121,7 +139,7 @@ __all__ = [
     "main",
 ]
 
-# The six OVOS-INTENT-2 resource roles.
+# The seven OVOS-INTENT-2 resource roles.
 ROLE_EXTENSIONS = SLOT_BEARING_ROLES + SLOT_FREE_ROLES + (PROMPT_ROLE,)
 # File types OVOS-INTENT-2 deliberately does not define — flagged, not parsed.
 LEGACY_EXTENSIONS = (".rx", ".value", ".list", ".word", ".template", ".qml")
@@ -132,54 +150,31 @@ LEGACY_EXTENSIONS = (".rx", ".value", ".list", ".word", ".template", ".qml")
 # introduction will silently ignore (a forward-compatibility lint, not a
 # conformance check). Mapping: V1 = the formalized OVOS-INTENT-1/2 (adds the
 # `.blacklist` role over the legacy V0 set), V2 = the `<name>` inline vocabulary
-# reference (OVOS-INTENT-1 §3.7), V3 = the `.prompt` role (OVOS-INTENT-2 §4.4).
-DEFAULT_SPEC_VERSION = 3
+# reference (OVOS-INTENT-1 §3.7), V3 = the `.prompt` role (OVOS-INTENT-2 §4.4),
+# V4 = the `.required` role (OVOS-INTENT-2 §4.5).
+DEFAULT_SPEC_VERSION = 4
 _BLACKLIST_SINCE = 1        # the `.blacklist` role
 _VOCABULARY_REFERENCE_SINCE = 2  # the `<name>` inline vocabulary reference
 _PROMPT_ROLE_SINCE = 3      # the `.prompt` role
+_REQUIRED_ROLE_SINCE = 4    # the `.required` role
 # Roles introduced after V0, by the spec version that added them.
-_ROLE_SINCE = {".blacklist": _BLACKLIST_SINCE, PROMPT_ROLE: _PROMPT_ROLE_SINCE}
+_ROLE_SINCE = {".blacklist": _BLACKLIST_SINCE, PROMPT_ROLE: _PROMPT_ROLE_SINCE,
+               ".required": _REQUIRED_ROLE_SINCE}
 
 _BASE_NAME_RE = re.compile(r"[a-z0-9_]+")
 _SLOT_NAME_RE = re.compile(r"[a-z][a-z0-9_]*")
 _LANG_TAG_RE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]+)*")
 _SLOT_RE = re.compile(r"\{([a-z][a-z0-9_]*)\}")
-# A base name that ends this way names a SECOND definition of an intent the
-# tree already defines: `create_alarm_alt.intent` beside `create_alarm.intent`.
-# This is a project policy and not a spec rule. OVOS-INTENT-2 §4.1 makes the
-# base name the intent name, so both files are conformant intent names, and no
-# clause of OVOS-INTENT-1 to -4 forbids the second one. The policy keeps one
-# intent's phrasings in one file, where a reader finds them.
-#
-# The suffix list is closed on purpose, and it is NOT widened to "any base
-# that is another intent's base plus a suffix". A name alone cannot tell a
-# second spelling of one intent from a related but distinct intent:
-# `set_alarm_recurring`, `play_music_playlist` and `create_reminder_recurring`
-# are all well-formed intent names. A wider rule would make every such pair an
-# error and would be wrong more often than right.
-#
-# What decides those cases is not the name but the binding: if both files
-# resolve to one handler, `lint_skill_source` reports it under OVOS-INTENT-3
-# §8. The source rule is the instrument for that shape, and the file rule
-# keeps the suffixes that can only mean "another copy".
+# Project lint policy, not a spec clause: `create_alarm_alt.intent` is a
+# conformant intent name under OVOS-INTENT-2 §4.1. The list is closed on
+# purpose, because `set_alarm_recurring` is a distinct, well-formed intent.
 _DUPLICATE_SUFFIX_RE = re.compile(r"^(?P<base>[a-z0-9_]*[a-z0-9])"
                                   r"_(?:alt|alias|extra|[2-9])$")
 _TYPED_SLOT_RE = re.compile(r"\{([a-z][a-z0-9_]*):([a-z][a-z0-9_]*)\}")
+_VOCABULARY_REFERENCE_RE = re.compile(r"<([^<>]*)>")
 
 ERROR = "error"
 WARNING = "warning"
-
-# The severity of a `.rx` regex resource. A regex resource is deprecated: a
-# skill models the slot in an `.intent` file instead.
-#
-# It stays a WARNING while skills still ship regex resources, so the rule does
-# not fail a build for files the author cannot drop in the same commit. Two
-# repositories hold them: ovos-skill-weather, 24 files, and
-# ovos-skill-easter-eggs, 1 file. Change this to ERROR when no skill ships a
-# `.rx`, and re-count the org first rather than trusting this line. The census
-# is in knowledge/wiki/audits/ci/rx-files.md. `--strict` fails on it either
-# way.
-RX_SEVERITY = WARNING
 
 
 @dataclass
@@ -189,7 +184,8 @@ class Finding:
     Severity is :data:`ERROR` for a spec **MUST** violation (a malformed
     template, a duplicate ``(role, base name)``, an empty file, a slot in a
     slot-free role) and :data:`WARNING` for a **SHOULD**/advisory issue (a
-    legacy file type, a non-BCP-47 directory name, an unpaired ``.blacklist``).
+    legacy file type, a non-BCP-47 directory name, an unpaired ``.blacklist``
+    or ``.required``, a sample that can never meet its ``.required``).
     Only errors fail a non-``--strict`` run.
 
     Attributes:
@@ -235,21 +231,58 @@ def declared_slots(templates: Sequence[str]) -> frozenset:
     return frozenset(slots)
 
 
+def derive_required_slots(templates: Sequence[str]) -> frozenset:
+    """The required slots of an intent, derived from its templates.
+
+    OVOS-INTENT-3 §5.3: "a slot is required when it appears in **every**
+    expanded sample of the intent". Each template is expanded (OVOS-INTENT-1
+    §4) and the result is the intersection of the slot sets of all samples.
+    A slot inside an optional group ``[x]``, in only some branches of an
+    alternative, or in only some templates is absent from at least one
+    sample, so it is not required. A producer fills the ``required_slots``
+    field of the registration (OVOS-INTENT-4 §6.1) from this value.
+
+    A vocabulary is slot-free (OVOS-INTENT-2 §4.3), so its members cannot
+    change which slots a sample carries. Each ``<name>`` reference therefore
+    expands to one stand-in word, and no ``.voc`` is needed.
+
+    Args:
+        templates: the template lines of one ``.intent``, or its expanded
+            samples; a sample expands to itself.
+
+    Returns:
+        The frozen set of bare slot names present in every sample. An intent
+        with no templates, or with no slot common to every sample, has none.
+
+    Raises:
+        MalformedTemplate: a template is malformed (OVOS-INTENT-1 §3.6).
+    """
+    required: Optional[frozenset] = None
+    for template in templates:
+        stand_ins = {name: ["vocabulary"]
+                     for name in _VOCABULARY_REFERENCE_RE.findall(template)}
+        for sample in iter_expand(template, stand_ins):
+            slots = frozenset(_SLOT_RE.findall(sample))
+            required = slots if required is None else required & slots
+    return required or frozenset()
+
+
 def validate_required_slots(
         required_slots: Sequence[str],
         templates: Sequence[str]) -> None:
     """Verify every required slot is declared by at least one template (§5.3).
 
-    OVOS-INTENT-3 §5.3 makes this a **MUST** at registration time: "A required
-    slot MUST be declared by at least one template in the intent. Declaring a
-    required slot that no template mentions is malformed: the intent can never
-    match, and a tool MUST reject the definition at registration time."
+    OVOS-INTENT-3 §5.3 makes this a **MUST** at registration time: "A
+    ``required_slots`` entry that no template declares is malformed: the
+    intent can never match, and a tool MUST reject the definition at
+    registration time." A producer that fills ``required_slots`` with
+    :func:`derive_required_slots` always passes this check.
 
-    ``required_slots`` is an intent-**definition** field — it lives above the
-    raw ``.intent`` file, alongside the templates. This validator is the place
-    that sees both together; call it when registering or loading an intent
-    definition so a malformed one (a required slot no template can fill) is
-    rejected before it can silently never fire.
+    ``required_slots`` is a registration field (OVOS-INTENT-4 §6.1) — it
+    lives above the raw ``.intent`` file, alongside the templates. This
+    validator is the place that sees both together; call it when registering
+    or loading an intent definition so a malformed one (a required slot no
+    template can fill) is rejected before it can silently never fire.
 
     Args:
         required_slots: the slot names the intent declares as required.
@@ -440,14 +473,15 @@ def _lint_language_tree(language_dir: Path, spec_version: int) -> List[Finding]:
         if path.suffix in ROLE_EXTENSIONS:
             role_files.append(path)
         elif path.suffix == ".rx":
-            # A regex resource is deprecated: the slot it captures belongs in
-            # an .intent template, which every engine reads. See RX_SEVERITY.
+            # OVOS-INTENT-3 §4.4 recommends against regex; a recommendation
+            # is a warning.
             findings.append(Finding(
-                RX_SEVERITY, str(path),
-                "regex resources are deprecated; model the slot in an "
-                ".intent file (OVOS-INTENT-2 §1)"))
+                WARNING, str(path),
+                "regex resources are deprecated: OVOS-INTENT-3 §4.4 "
+                "recommends against defining an intent with regular "
+                "expressions; model the slot in an .intent file"))
         elif path.suffix in LEGACY_EXTENSIONS:
-            # §1 defines exactly six roles; §5 forbids a loader inventing more.
+            # §1 defines exactly seven roles; §5 forbids a loader inventing more.
             # Legacy Mycroft types are flagged (not parsed) so an author knows
             # the file will be silently ignored by a conformant loader.
             findings.append(Finding(
@@ -474,28 +508,16 @@ def _lint_language_tree(language_dir: Path, spec_version: int) -> List[Finding]:
         else:
             first_seen[key] = path
 
-    # A duplicate intent definition: a second .intent file for an intent the
-    # tree already defines. A project policy; see _DUPLICATE_SUFFIX_RE.
-    intent_stems = {stem for (ext, stem) in first_seen if ext == ".intent"}
+    # `_alt`-style names: a lint policy, see _DUPLICATE_SUFFIX_RE.
     for path in role_files:
-        if path.suffix != ".intent":
-            continue
         match = _DUPLICATE_SUFFIX_RE.fullmatch(path.stem)
-        if match is None:
-            continue
-        base = match.group("base")
-        target = f"{base}.intent"
-        if base in intent_stems:
-            where = f"fold its templates into {target} and delete this file"
-        else:
-            where = (f"there is no {target} in this tree: rename this file to "
-                     f"the intent it defines, or fold it into the file that "
-                     f"defines it")
-        findings.append(Finding(
-            ERROR, str(path),
-            f"duplicate intent definition: {path.name} names a second "
-            f"definition of {base!r} — {where}. One intent has one .intent "
-            f"file and its alternatives are its templates"))
+        if path.suffix == ".intent" and match:
+            findings.append(Finding(
+                WARNING, str(path),
+                f"{path.name} looks like a second file for the intent "
+                f"{match.group('base')!r}: fold its templates into "
+                f"{match.group('base')}.intent. This is project lint policy, "
+                f"not a spec clause"))
 
     # Per-role spec-version gate (a role newer than the target is flagged),
     # plus the `.blacklist` pairing check (§4.3).
@@ -527,6 +549,15 @@ def _lint_language_tree(language_dir: Path, spec_version: int) -> List[Finding]:
                 f"blacklist {path.stem!r} has no matching {path.stem}.intent "
                 f"to suppress nor {path.stem}.entity/{{{path.stem}}} slot to "
                 f"exclude (OVOS-INTENT-2 §4.3)"))
+        if path.suffix == ".required" and path.stem not in intent_names:
+            # §4.5: "A .required pairs only with an .intent". Unlike a
+            # .blacklist it has no slot-value role, so an .entity or {slot}
+            # of its base name gives it nothing to constrain.
+            findings.append(Finding(
+                WARNING, str(path),
+                f"required {path.stem!r} has no matching {path.stem}.intent "
+                f"to constrain; a .required pairs only with an .intent "
+                f"(OVOS-INTENT-2 §4.5)"))
 
     # Vocabularies, for resolving <name> references during expansion.
     vocabularies: Dict[str, List[str]] = {}
@@ -539,6 +570,48 @@ def _lint_language_tree(language_dir: Path, spec_version: int) -> List[Finding]:
 
     for path in role_files:
         findings.extend(_lint_file(path, vocabularies, spec_version))
+    for (ext, stem), path in first_seen.items():
+        intent_path = first_seen.get((".intent", stem))
+        if ext == ".required" and intent_path is not None:
+            findings.extend(_lint_required_samples(
+                intent_path, path, vocabularies))
+    return findings
+
+
+def _lint_required_samples(intent_path: Path, required_path: Path,
+                           vocabularies: Dict[str, Sequence[str]]
+                           ) -> List[Finding]:
+    """Flag each sample of an ``.intent`` that its ``.required`` rejects.
+
+    OVOS-INTENT-2 §4.5: "A sample with no slots and no required keyword can
+    never match. A linter **SHOULD** flag each such sample. The file is not
+    malformed on its account." A sample with a slot is not flagged, because a
+    slot value can supply the keyword at match time. A file that does not
+    read or expand cleanly is skipped here; :func:`_lint_file` reports it.
+    """
+    try:
+        keywords = [keyword
+                    for template in read_resource_file(required_path)
+                    for keyword in expand(template, vocabularies)]
+        numbered = read_resource_file_numbered(intent_path)
+    except (OSError, UnicodeError, MalformedTemplate):
+        return []
+    if not keywords or any("{" in keyword for keyword in keywords):
+        return []
+    findings: List[Finding] = []
+    for number, template in numbered:
+        try:
+            samples = expand(template, vocabularies)
+        except MalformedTemplate:
+            continue
+        for sample in samples:
+            if "{" in sample or utterance_contains(sample, keywords):
+                continue
+            findings.append(Finding(
+                WARNING, str(intent_path),
+                f"sample has no slot and no keyword of "
+                f"{required_path.name}, so the intent can never match it "
+                f"(OVOS-INTENT-2 §4.5)  [in: {sample!r}]", number))
     return findings
 
 
@@ -618,7 +691,7 @@ def _lint_file(path: Path,
     # --- §3.6 malformed form: a pipe outside a group -------------------------
     # OVOS-INTENT-1 §3.6 names the form: a `|` inside no group, where a group
     # is `( ... )` or `[ ... ]`. `plata|argent` in an .entity is malformed,
-    # and the author means two lines or one group. The four input-direction
+    # and the author means two lines or one group. The input-direction
     # roles are held to it under §2, and .dialog with them, because
     # OVOS-INTENT-2 §4.2 makes a .dialog line a template whose metacharacters
     # are structural. Reported with the line, because the author has to open
@@ -633,6 +706,14 @@ def _lint_file(path: Path,
                     ERROR, str(path), f"{reason}  [in: {line!r}]", number))
 
     # --- syntax (OVOS-INTENT-1) ---------------------------------------------
+    # The direction of the role (OVOS-INTENT-1 §2) selects which §3.6 forms
+    # apply. `.intent` and the slot-free roles are input-direction:
+    # an engine trains on them and a matcher fills their slots, so the
+    # adjacent-slot and slot-only forms apply. `.dialog` is output-direction and
+    # caller-filled (§5.1, §6); the linter therefore reports neither in it.
+    # Every other §3.6 form is reported in both.
+    direction = (INPUT_DIRECTION if extension in INPUT_DIRECTION_ROLES
+                 else OUTPUT_DIRECTION)
     slot_free = extension in SLOT_FREE_ROLES
     slot_bearing = extension in SLOT_BEARING_ROLES
     slot_sets: List[frozenset] = []
@@ -649,17 +730,18 @@ def _lint_file(path: Path,
             # and one fault must not be reported twice.
             continue
         try:
-            samples = expand(template, vocabularies)
+            samples = expand(template, vocabularies, direction=direction)
         except MalformedTemplate as exc:
             findings.append(Finding(
                 ERROR, str(path), f"{exc}  [in: {template!r}]"))
             continue
         if slot_free and any("{" in sample for sample in samples):
-            # §4.3: .entity/.voc/.blacklist are the slot-free format — no {name}.
+            # §4.3, §4.5: .entity/.voc/.blacklist/.required are the slot-free
+            # format — no {name}.
             findings.append(Finding(
                 ERROR, str(path),
                 f"{extension} is slot-free but a template contains a named "
-                f"slot (OVOS-INTENT-2 §4.3)  [in: {template!r}]"))
+                f"slot (OVOS-INTENT-2 §4.3, §4.5)  [in: {template!r}]"))
         if slot_bearing:
             # Fold ``{{name}}`` to ``{name}`` and strip any type prefix first
             # (OVOS-INTENT-1 §3.4, §5.5) so the equivalent slot spellings yield
@@ -690,107 +772,33 @@ def _lint_file(path: Path,
 
 
 _HANDLER_DECORATORS = ("intent_handler", "intent_file_handler")
-# A directory whose Python is not the skill's own source: a checked-out
-# virtual environment, vendored third-party code, or the skill's test tree.
-# A finding in any of them is about somebody else's file.
+# Not the skill's own source: environments, vendored code and its tests.
 _SKIPPED_DIRS = {".git", ".venv", "venv", "env", ".env", "virtualenv",
                  ".direnv", "site-packages", "test", "tests", "build", "dist",
                  "node_modules", "__pycache__", ".tox", ".eggs"}
 
 
-def _decorator_name(node: ast.expr) -> Optional[str]:
-    """The bare name of a decorator, whether it is called or not."""
-    if isinstance(node, ast.Call):
-        node = node.func
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    if isinstance(node, ast.Name):
-        return node.id
-    return None
-
-
-def _decorator_resource(node: ast.expr) -> Optional[str]:
-    """The resource string an ``@intent_handler("x.intent")`` names."""
-    if isinstance(node, ast.Call) and node.args:
-        first = node.args[0]
-        if isinstance(first, ast.Constant) and isinstance(first.value, str):
-            return first.value
-    return None
-
-
-def _intent_decorators(func: ast.AST) -> List[ast.expr]:
-    """Every ``@intent_handler``-family decorator on ``func``."""
-    return [d for d in getattr(func, "decorator_list", [])
-            if _decorator_name(d) in _HANDLER_DECORATORS]
-
-
-def _delegates_to(func: ast.AST) -> Optional[str]:
-    """The method name ``func`` does nothing but call, if that is all it does.
-
-    A handler whose whole body is ``return self.other(message)`` (or the bare
-    call) is not a second intent: it is a second binding to the first one.
-    A docstring before the call is ignored, and nothing else is allowed.
-    """
-    body = list(getattr(func, "body", []))
-    if body and isinstance(body[0], ast.Expr) \
-            and isinstance(body[0].value, ast.Constant) \
-            and isinstance(body[0].value.value, str):
-        body = body[1:]
-    if len(body) != 1:
-        return None
-    statement = body[0]
-    if isinstance(statement, ast.Return):
-        call = statement.value
-    elif isinstance(statement, ast.Expr):
-        call = statement.value
-    else:
-        return None
-    if not isinstance(call, ast.Call):
-        return None
-    target = call.func
-    if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) \
-            and target.value.id == "self":
-        return target.attr
-    return None
-
-
-def _handler_scopes(tree: ast.Module) -> List[List[ast.stmt]]:
-    """Every name scope that can hold intent handlers.
-
-    A method name is only a name inside its own class, so two classes in one
-    module may each define ``handle_play`` without defining one intent twice.
-    The module body is a scope of its own, for a plain decorated function.
-    """
-    scopes = [tree.body]
-    scopes.extend(node.body for node in ast.walk(tree)
-                  if isinstance(node, ast.ClassDef))
-    return scopes
-
-
 def lint_skill_source(path) -> List[Finding]:
-    """Lint the Python source of a skill for duplicate intent definitions.
+    """Report a resource registered twice on one method (OVOS-INTENT-3 §8).
 
-    The locale linter sees files and cannot see a binding: two ``.intent``
-    files stacked on one method, or a handler that only calls another, define
-    one intent twice as surely as an ``_alt`` resource does. This reads the
-    decorators instead, with :mod:`ast`, and imports nothing.
+    Reads the Python source with :mod:`ast` and imports nothing. Two
+    ``@intent_handler("x.intent")`` decorators with the same resource name on
+    one method are two registrations of one intent for one method, which §8
+    forbids: "at most one registration per method per intent".
 
     Args:
         path: a directory to walk, or a single ``.py`` file.
 
     Returns:
-        Every :class:`Finding`, in file order. A file that does not parse
-        yields one :data:`WARNING` and is skipped — a syntax error is the
-        business of a Python linter, not of this one.
+        One ERROR per repeated resource. A file that does not parse yields one
+        :data:`WARNING` and is skipped.
     """
     root = Path(path)
     if root.is_file():
         sources = [root]
-    elif root.is_dir():
+    else:
         sources = [f for f in sorted(root.rglob("*.py"))
                    if not _SKIPPED_DIRS & set(f.relative_to(root).parts)]
-    else:
-        return [Finding(ERROR, str(root), "not a file or a directory")]
 
     findings: List[Finding] = []
     for source in sources:
@@ -798,58 +806,32 @@ def lint_skill_source(path) -> List[Finding]:
             tree = ast.parse(source.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, SyntaxError) as exc:
             findings.append(Finding(
-                WARNING, str(source), f"cannot be parsed, so it was not "
-                                      f"checked for duplicate intents: {exc}"))
+                WARNING, str(source),
+                f"cannot be parsed, so it was not checked for repeated "
+                f"intent registrations: {exc}"))
             continue
-
-        for scope in _handler_scopes(tree):
-            handlers: Dict[str, List[ast.expr]] = {}
-            functions: Dict[str, ast.AST] = {}
-            for node in scope:
-                if not isinstance(node, (ast.FunctionDef,
-                                         ast.AsyncFunctionDef)):
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            resources: Counter = Counter()
+            for decorator in node.decorator_list:
+                if not isinstance(decorator, ast.Call) or not decorator.args:
                     continue
-                decorators = _intent_decorators(node)
-                if not decorators:
-                    continue
-                functions[node.name] = node
-                handlers[node.name] = decorators
-                # Only a decorator that names a template resource counts. A
-                # keyword registration beside a template one is the pair
-                # OVOS-INTENT-3 §2 permits: "An intent MAY carry one
-                # registration per method — two training-data representations
-                # of the same handler".
-                templates = [r for r in
-                             (_decorator_resource(d) for d in decorators) if r]
-                if len(templates) > 1:
-                    listed = ", ".join(templates)
+                func, first = decorator.func, decorator.args[0]
+                name = (func.id if isinstance(func, ast.Name)
+                        else func.attr if isinstance(func, ast.Attribute)
+                        else None)
+                if name in _HANDLER_DECORATORS \
+                        and isinstance(first, ast.Constant) \
+                        and isinstance(first.value, str):
+                    resources[first.value] += 1
+            for resource, count in resources.items():
+                if count > 1:
                     findings.append(Finding(
                         ERROR, str(source),
-                        f"duplicate intent definition: {len(templates)} "
-                        f"template registrations are stacked on "
-                        f"{node.name}() ({listed}) — OVOS-INTENT-3 §8 allows "
-                        f"at most one registration per method per intent. "
-                        f"Fold the templates into one .intent file and keep "
-                        f"one decorator"))
-
-            for name, node in functions.items():
-                delegate = _delegates_to(node)
-                if delegate is None or delegate not in handlers \
-                        or delegate == name:
-                    continue
-                mine = next((r for r in
-                             (_decorator_resource(d) for d in handlers[name])
-                             if r), f"the resource on {name}()")
-                theirs = next((r for r in
-                               (_decorator_resource(d)
-                                for d in handlers[delegate])
-                               if r), f"the resource on {delegate}()")
-                findings.append(Finding(
-                    ERROR, str(source),
-                    f"duplicate intent definition: {name}() does nothing but "
-                    f"call {delegate}(), so {mine} and {theirs} define one "
-                    f"intent twice. Fold the templates into {theirs} and "
-                    f"delete {name}() (OVOS-INTENT-3 §8)"))
+                        f"{node.name}() registers {resource!r} {count} times "
+                        f"(OVOS-INTENT-3 §8: at most one registration per "
+                        f"method per intent)"))
     return findings
 
 
@@ -873,30 +855,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "locale", help="path to a locale/ directory, or a <lang>/ directory")
     parser.add_argument(
         "--skill-source", default=None,
-        help="path to the skill's Python source, checked for duplicate "
-             "intent bindings. Default: the parent of the locale target, "
-             "when it holds Python files. Pass an empty value to skip.")
+        help="path to the skill's Python source, checked for a resource "
+             "registered twice on one method. Default: the parent of the "
+             "locale target. Pass an empty value to skip.")
     parser.add_argument(
         "--strict", action="store_true",
         help="exit non-zero if there are warnings as well as errors")
     parser.add_argument(
-        "--spec-version", type=int, choices=(0, 1, 2, 3),
+        "--spec-version", type=int, choices=(0, 1, 2, 3, 4),
         default=DEFAULT_SPEC_VERSION,
         help="target OVOS spec version; flags features newer than it "
              "(0: legacy, 1: adds .blacklist, 2: adds <name> references, "
-             f"3: adds the .prompt role). Default {DEFAULT_SPEC_VERSION}.")
+             "3: adds the .prompt role, 4: adds the .required role). "
+             f"Default {DEFAULT_SPEC_VERSION}.")
     args = parser.parse_args(argv)
 
     findings = lint_locale(args.locale, spec_version=args.spec_version)
-
     source = args.skill_source
     if source is None:
-        # The fleet runs `ovos-spec-lint locale`, from the skill root. Take
-        # that root, so the binding check needs no workflow change; a tree
-        # with no Python in it is not a skill and is left alone.
-        parent = Path(args.locale).resolve().parent
-        if parent.is_dir() and any(parent.rglob("*.py")):
-            source = str(parent)
+        source = str(Path(args.locale).resolve().parent)
     if source:
         findings.extend(lint_skill_source(source))
     errors = [f for f in findings if f.severity == ERROR]
