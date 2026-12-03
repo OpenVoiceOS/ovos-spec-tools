@@ -18,6 +18,10 @@ Clause map (which spec rule each rule enforces):
   obeys the slot-name rule (not beginning with a digit).
 - *not-a-BCP-47 directory* → OVOS-INTENT-2 §2 — "Language directories are named
   with BCP-47 language tags".
+- *``.rx`` regex resource* → OVOS-INTENT-3 §4.4 — "defining an intent with
+  regular expressions is **recommended against**", and OVOS-INTENT-2 "defines
+  no regex resource role". A recommendation is not a MUST, so a ``.rx`` is a
+  :data:`WARNING`.
 - *legacy extension / unknown role* → OVOS-INTENT-2 §1 + §5 — only the seven
   defined roles exist; a loader "MUST NOT introduce additional resource file
   roles". Legacy Mycroft types are flagged, not parsed.
@@ -36,6 +40,10 @@ Clause map (which spec rule each rule enforces):
   ``.intent`` templates MAY declare different slot sets — their union is the
   intent's slot set (OVOS-INTENT-2 §4.1, OVOS-INTENT-3 §5.1) — and are NOT
   flagged.
+- *``_alt``-style ``.intent`` name* → project lint policy, not a spec clause.
+  OVOS-INTENT-2 §4.1 makes the base name the intent name, so
+  ``create_alarm_alt.intent`` is a conformant second intent. The policy keeps
+  one intent's phrasings in one file; the finding is a :data:`WARNING`.
 - *unpaired ``.blacklist``* → OVOS-INTENT-2 §4.3 — a ``.blacklist`` pairs
   by base name with either an ``.intent`` (match suppression: "paired by base
   name with exactly one ``.intent``") or an ``.entity`` / ``{slot}`` /
@@ -147,6 +155,11 @@ _BASE_NAME_RE = re.compile(r"[a-z0-9_]+")
 _SLOT_NAME_RE = re.compile(r"[a-z][a-z0-9_]*")
 _LANG_TAG_RE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]+)*")
 _SLOT_RE = re.compile(r"\{([a-z][a-z0-9_]*)\}")
+# Project lint policy, not a spec clause: `create_alarm_alt.intent` is a
+# conformant intent name under OVOS-INTENT-2 §4.1. The list is closed on
+# purpose, because `set_alarm_recurring` is a distinct, well-formed intent.
+_DUPLICATE_SUFFIX_RE = re.compile(r"^(?P<base>[a-z0-9_]*[a-z0-9])"
+                                  r"_(?:alt|alias|extra|[2-9])$")
 _TYPED_SLOT_RE = re.compile(r"\{([a-z][a-z0-9_]*):([a-z][a-z0-9_]*)\}")
 _VOCABULARY_REFERENCE_RE = re.compile(r"<([^<>]*)>")
 
@@ -449,6 +462,14 @@ def _lint_language_tree(language_dir: Path, spec_version: int) -> List[Finding]:
             continue
         if path.suffix in ROLE_EXTENSIONS:
             role_files.append(path)
+        elif path.suffix == ".rx":
+            # OVOS-INTENT-3 §4.4 recommends against regex; a recommendation
+            # is a warning.
+            findings.append(Finding(
+                WARNING, str(path),
+                "regex resources are deprecated: OVOS-INTENT-3 §4.4 "
+                "recommends against defining an intent with regular "
+                "expressions; model the slot in an .intent file"))
         elif path.suffix in LEGACY_EXTENSIONS:
             # §1 defines exactly seven roles; §5 forbids a loader inventing more.
             # Legacy Mycroft types are flagged (not parsed) so an author knows
@@ -476,6 +497,17 @@ def _lint_language_tree(language_dir: Path, spec_version: int) -> List[Finding]:
                 f"must be unique per language tree)"))
         else:
             first_seen[key] = path
+
+    # `_alt`-style names: a lint policy, see _DUPLICATE_SUFFIX_RE.
+    for path in role_files:
+        match = _DUPLICATE_SUFFIX_RE.fullmatch(path.stem)
+        if path.suffix == ".intent" and match:
+            findings.append(Finding(
+                WARNING, str(path),
+                f"{path.name} looks like a second file for the intent "
+                f"{match.group('base')!r}: fold its templates into "
+                f"{match.group('base')}.intent. This is project lint policy, "
+                f"not a spec clause"))
 
     # Per-role spec-version gate (a role newer than the target is flagged),
     # plus the `.blacklist` pairing check (§4.3).
