@@ -29,10 +29,7 @@ ovos-spec-lint path/to/locale
 ```
 
 The argument may be a whole `locale/` directory (every language subdirectory is
-checked) or a single `<lang>/` directory. The parent of that target is also
-read as the skill's Python source, for the repeated-registration rule below.
-Give `--skill-source` another path, or an empty one to switch that scan off.
-Output is one line per finding:
+checked) or a single `<lang>/` directory. Output is one line per finding:
 
 ```
 locale/en-US/play.intent: error: single-branch group (button): ...
@@ -66,8 +63,6 @@ straight into a CI pipeline. With `--strict`, warnings fail the run too.
 - an `.entity` whose base name, which names a slot, begins with a digit.
 - the same `(role, base name)` appearing twice in one language tree.
 - a `<name>` reference to a vocabulary that does not exist.
-- one resource registered twice on one method in the skill's Python source.
-  See [Repeated registration](#repeated-registration).
 
 **Warnings**: suspicious but not fatal.
 
@@ -172,31 +167,6 @@ Add a step that lints the locale folder of any skill you maintain:
 A malformed template fails the build instead of failing a user's device. The
 exit code is non-zero for an error only. A warning fails the run only with
 `--strict`.
-
-## Repeated registration
-
-OVOS-INTENT-3 §8 requires "at most one registration per method per intent".
-The linter reads the skill's Python with `ast` and imports nothing. It reports
-an error when one method carries the same resource name in two
-`@intent_handler` decorators:
-
-```python
-@intent_handler("create_alarm.intent")
-@intent_handler("create_alarm.intent")
-def handle_create_alarm(self, message): ...
-```
-
-```
-skill.py: error: handle_create_alarm() registers 'create_alarm.intent' 2
-times (OVOS-INTENT-3 §8: at most one registration per method per intent)
-```
-
-Two decorators with different resource names are two intents on one handler.
-A handler that calls another handler is a second method. The specification
-allows both, and the linter reports neither. The walk skips a directory named
-`test`, `tests`, `site-packages`, `build` or `dist`, and a virtual
-environment (`.venv`, `venv`, `env`, `.env`, `virtualenv`, `.direnv`). A file
-that does not parse gives one warning.
 
 ## Regex resources
 

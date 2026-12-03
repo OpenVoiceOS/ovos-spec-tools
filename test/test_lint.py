@@ -11,7 +11,6 @@ from ovos_spec_tools.lint import (
     declared_slot_types,
     lint_locale,
     lint_required_slots,
-    lint_skill_source,
     lint_slot_types,
     main,
     validate_required_slots,
@@ -585,36 +584,6 @@ def test_related_intent_name_is_not_flagged(tmp_path):
     assert lint_locale(locale) == []
 
 
-def test_same_resource_registered_twice_on_one_method_is_an_error(tmp_path):
-    skill = tmp_path / "skill.py"
-    skill.write_text(
-        "class S:\n"
-        "    @intent_handler('create_alarm.intent')\n"
-        "    @intent_handler('create_alarm.intent')\n"
-        "    def handle_create_alarm(self, message):\n"
-        "        pass\n", encoding="utf-8")
-    findings = lint_skill_source(tmp_path)
-    assert [(f.severity, f.message) for f in findings] == [(
-        ERROR,
-        "handle_create_alarm() registers 'create_alarm.intent' 2 times "
-        "(OVOS-INTENT-3 §8: at most one registration per method per intent)")]
-
-
-def test_stacked_decorators_and_delegating_handler_are_not_flagged(tmp_path):
-    (tmp_path / "skill.py").write_text(
-        "class S:\n"
-        "    @intent_handler('create_alarm.intent')\n"
-        "    @intent_handler('create_alarm_alt.intent')\n"
-        "    def handle_create_alarm(self, message):\n"
-        "        pass\n"
-        "\n"
-        "    @intent_handler('make_alarm.intent')\n"
-        "    def handle_make_alarm(self, message):\n"
-        "        return self.handle_create_alarm(message)\n",
-        encoding="utf-8")
-    assert lint_skill_source(tmp_path) == []
-
-
 def test_cli_exit_code_ignores_warnings(tmp_path, capsys):
     locale = tmp_path / "locale"
     _write(locale / "en-US" / "create_alarm.intent", "create an alarm\n")
@@ -623,16 +592,3 @@ def test_cli_exit_code_ignores_warnings(tmp_path, capsys):
     assert main([str(locale)]) == 0
     assert "0 error(s), 2 warning(s)" in capsys.readouterr().out
     assert main([str(locale), "--strict"]) == 1
-
-
-def test_cli_scans_the_skill_source_and_fails_on_a_repeated_registration(
-        tmp_path, capsys):
-    locale = tmp_path / "locale"
-    _write(locale / "en-US" / "go.intent", "go\n")
-    (tmp_path / "skill.py").write_text(
-        "@intent_handler('go.intent')\n"
-        "@intent_handler('go.intent')\n"
-        "def go(self, message): pass\n", encoding="utf-8")
-    assert main([str(locale)]) == 1
-    assert "1 error(s), 0 warning(s)" in capsys.readouterr().out
-    assert main([str(locale), "--skill-source", ""]) == 0

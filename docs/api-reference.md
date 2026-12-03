@@ -234,14 +234,6 @@ derive_required_slots(["play {query} [on {engine}]",
 A dataclass with `severity` (`"error"` / `"warning"`), `path`, and `message`.
 `str(finding)` formats it as one line.
 
-### `lint_skill_source(path) -> list[Finding]`
-
-Reads a skill's Python source with `ast`, importing nothing, and reports an
-error for each resource name that one method registers twice.
-OVOS-INTENT-3 §8 allows at most one registration per method per intent.
-`path` is a directory to walk or a single `.py` file. A file that does not
-parse yields one warning and is skipped.
-
 ### `ovos-spec-lint` (command)
 
 CLI wrapper over `lint_locale`. `ovos-spec-lint <path> [--strict]

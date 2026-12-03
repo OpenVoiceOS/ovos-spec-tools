@@ -44,11 +44,6 @@ Clause map (which spec rule each rule enforces):
   OVOS-INTENT-2 §4.1 makes the base name the intent name, so
   ``create_alarm_alt.intent`` is a conformant second intent. The policy keeps
   one intent's phrasings in one file; the finding is a :data:`WARNING`.
-- *one resource registered twice on one method* → OVOS-INTENT-3 §8 — "at most
-  one registration per method per intent". Reported by
-  :func:`lint_skill_source` as an ERROR. Stacked decorators that name
-  different resources are different intents, and a handler that calls another
-  handler is a second method, so neither is reported.
 - *unpaired ``.blacklist``* → OVOS-INTENT-2 §4.3 — a ``.blacklist`` pairs
   by base name with either an ``.intent`` (match suppression: "paired by base
   name with exactly one ``.intent``") or an ``.entity`` / ``{slot}`` /
@@ -78,9 +73,7 @@ Exposed as the ``ovos-spec-lint`` command::
     ovos-spec-lint path/to/locale
 
 The argument may be a ``locale/`` directory (every language subdirectory is
-checked) or a single ``<lang>/`` directory. The parent of that target is also
-read as the skill's Python source (:func:`lint_skill_source`); give
-``--skill-source`` another path, or an empty one to switch that scan off.
+checked) or a single ``<lang>/`` directory.
 
 The ``--spec-version`` option additionally flags features newer than a target
 OVOS spec version, for skills that must run on older deployments:
@@ -94,12 +87,10 @@ OVOS spec version, for skills that must run on older deployments:
 from __future__ import annotations
 
 import argparse
-import ast
 import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from collections import Counter
 from typing import Dict, List, Optional, Sequence
 
 from ovos_spec_tools.expansion import (
@@ -128,7 +119,6 @@ from ovos_spec_tools.resources import (
 __all__ = [
     "Finding",
     "lint_locale",
-    "lint_skill_source",
     "declared_slots",
     "declared_slot_types",
     "derive_required_slots",
@@ -771,70 +761,6 @@ def _lint_file(path: Path,
     return findings
 
 
-_HANDLER_DECORATORS = ("intent_handler", "intent_file_handler")
-# Not the skill's own source: environments, vendored code and its tests.
-_SKIPPED_DIRS = {".git", ".venv", "venv", "env", ".env", "virtualenv",
-                 ".direnv", "site-packages", "test", "tests", "build", "dist",
-                 "node_modules", "__pycache__", ".tox", ".eggs"}
-
-
-def lint_skill_source(path) -> List[Finding]:
-    """Report a resource registered twice on one method (OVOS-INTENT-3 §8).
-
-    Reads the Python source with :mod:`ast` and imports nothing. Two
-    ``@intent_handler("x.intent")`` decorators with the same resource name on
-    one method are two registrations of one intent for one method, which §8
-    forbids: "at most one registration per method per intent".
-
-    Args:
-        path: a directory to walk, or a single ``.py`` file.
-
-    Returns:
-        One ERROR per repeated resource. A file that does not parse yields one
-        :data:`WARNING` and is skipped.
-    """
-    root = Path(path)
-    if root.is_file():
-        sources = [root]
-    else:
-        sources = [f for f in sorted(root.rglob("*.py"))
-                   if not _SKIPPED_DIRS & set(f.relative_to(root).parts)]
-
-    findings: List[Finding] = []
-    for source in sources:
-        try:
-            tree = ast.parse(source.read_text(encoding="utf-8"))
-        except (OSError, UnicodeError, SyntaxError) as exc:
-            findings.append(Finding(
-                WARNING, str(source),
-                f"cannot be parsed, so it was not checked for repeated "
-                f"intent registrations: {exc}"))
-            continue
-        for node in ast.walk(tree):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
-            resources: Counter = Counter()
-            for decorator in node.decorator_list:
-                if not isinstance(decorator, ast.Call) or not decorator.args:
-                    continue
-                func, first = decorator.func, decorator.args[0]
-                name = (func.id if isinstance(func, ast.Name)
-                        else func.attr if isinstance(func, ast.Attribute)
-                        else None)
-                if name in _HANDLER_DECORATORS \
-                        and isinstance(first, ast.Constant) \
-                        and isinstance(first.value, str):
-                    resources[first.value] += 1
-            for resource, count in resources.items():
-                if count > 1:
-                    findings.append(Finding(
-                        ERROR, str(source),
-                        f"{node.name}() registers {resource!r} {count} times "
-                        f"(OVOS-INTENT-3 §8: at most one registration per "
-                        f"method per intent)"))
-    return findings
-
-
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Entry point for the ``ovos-spec-lint`` command.
 
@@ -854,11 +780,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "locale", help="path to a locale/ directory, or a <lang>/ directory")
     parser.add_argument(
-        "--skill-source", default=None,
-        help="path to the skill's Python source, checked for a resource "
-             "registered twice on one method. Default: the parent of the "
-             "locale target. Pass an empty value to skip.")
-    parser.add_argument(
         "--strict", action="store_true",
         help="exit non-zero if there are warnings as well as errors")
     parser.add_argument(
@@ -871,11 +792,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     findings = lint_locale(args.locale, spec_version=args.spec_version)
-    source = args.skill_source
-    if source is None:
-        source = str(Path(args.locale).resolve().parent)
-    if source:
-        findings.extend(lint_skill_source(source))
     errors = [f for f in findings if f.severity == ERROR]
     warnings = [f for f in findings if f.severity == WARNING]
 
