@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.18.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.18.0a1) (2026-12-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.2a2...1.18.0a1)
+
+**Merged pull requests:**
+
+- feat\(resources\): LocaleResources langs argument snapshots chosen languages [\#196](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/196) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.17.2a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.2a2) (2026-12-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.2a1...1.17.2a2)
@@ -384,10 +392,6 @@
 ## [1.6.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.6.1a1) (2026-08-11)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.6.0a2...1.6.1a1)
-
-**Merged pull requests:**
-
-- fix: remove Session.extras \(unreviewed, zero consumers, not in SESSION-1\) [\#97](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/97) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.6.0a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.6.0a2) (2026-08-01)
 
