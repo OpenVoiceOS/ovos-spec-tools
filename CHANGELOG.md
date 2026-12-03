@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.2a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.2a2) (2026-12-03)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.2a1...1.17.2a2)
+
+**Merged pull requests:**
+
+- docs: README, docs index, navigation and agent hints [\#202](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/202) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.17.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.17.2a1) (2026-11-27)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.1a2...1.17.2a1)
@@ -180,7 +188,6 @@
 **Merged pull requests:**
 
 - fix: the malformed-field warning names the wire type it got [\#150](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/150) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
-- Preload installed locale resources and keep user overrides live [\#95](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/95) ([goldyfruit](https://github.com/goldyfruit))
 
 ## [1.12.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.12.0a1) (2026-09-09)
 
@@ -381,7 +388,6 @@
 **Merged pull requests:**
 
 - fix: remove Session.extras \(unreviewed, zero consumers, not in SESSION-1\) [\#97](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/97) ([JarbasAl](https://github.com/JarbasAl))
-- fix: accept a language distance equal to the threshold [\#96](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/96) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.6.0a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.6.0a2) (2026-08-01)
 
