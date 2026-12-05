@@ -23,6 +23,10 @@ SCOPE_SEPARATOR = ":"
 DEFAULT_MAX_ENTRIES = 1024
 
 
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float))
+
+
 def is_live(entry: Dict[str, Any], now: Optional[float] = None) -> bool:
     """OVOS-CONTEXT-1 §2: True when ``turns_remaining`` is unset or above 0 and ``expires_at`` is unset or after ``now``.
 
@@ -33,11 +37,11 @@ def is_live(entry: Dict[str, Any], now: Optional[float] = None) -> bool:
     now = time.time() if now is None else now
 
     turns = entry.get("turns_remaining")
-    if turns is not None and not turns > 0:
+    if turns is not None and not (_is_number(turns) and turns > 0):
         return False
 
     expires = entry.get("expires_at")
-    if expires is not None and not expires > now:
+    if expires is not None and not (_is_number(expires) and expires > now):
         return False
 
     return True
@@ -203,7 +207,7 @@ def decrement(intent_context: Dict[str, Any],
         if not isinstance(entry, dict):
             continue
         turns = entry.get("turns_remaining")
-        if turns is not None:
+        if _is_number(turns):
             entry["turns_remaining"] = turns - 1
     return intent_context
 

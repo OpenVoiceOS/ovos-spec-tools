@@ -444,6 +444,8 @@ class Session:
         The legacy ``[skill_id, activated_at]`` pair is also accepted
         (PIPELINE-1 §7.1 / CONVERSE-1 §2.1).
         """
+        if handlers and not isinstance(handlers, (list, tuple)):
+            raise MalformedSession("expected an array of handler objects (§3)")
         out: List[Dict[str, Any]] = []
         seen = set()
         for entry in handlers or []:
@@ -455,7 +457,12 @@ class Session:
                 activated_at = entry[1] if len(entry) > 1 else time.time()
             else:
                 continue
-            if not skill_id or skill_id in seen:
+            if not skill_id:
+                continue
+            if not isinstance(skill_id, str):
+                raise MalformedSession(
+                    "handler skill_id must be a string (§2)")
+            if skill_id in seen:
                 continue
             seen.add(skill_id)
             out.append({"skill_id": skill_id, "activated_at": activated_at})
@@ -667,7 +674,7 @@ class Session:
 
     def propagate(self) -> "Session":
         """A deep copy for a derived Message (§4). Unknown wire keys travel in the raw ``context``."""
-        return Session.from_dict(self.to_dict())
+        return type(self).deserialize(self.to_dict())
 
     @classmethod
     def materialize_default(cls) -> "Session":
@@ -929,5 +936,5 @@ class SessionManager:
             sess = cls.session_cls.deserialize({"session_id": DEFAULT_SESSION_ID})
             cls.sessions[DEFAULT_SESSION_ID] = sess
             cls.default_session = sess
-            cls._extras = {}
+            cls._extras.clear()
         return sess

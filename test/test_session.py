@@ -715,5 +715,70 @@ class TestHashable(unittest.TestCase):
         self.assertNotEqual(hash(s), h1)
 
 
+class TestMalformedHandlerSkillId(unittest.TestCase):
+    """OVOS-SESSION-1 §2: a wrong-typed field is dropped and the rest is kept."""
+
+    def test_unhashable_skill_id_drops_field(self):
+        sess = Session.from_dict({"session_id": "s1", "lang": "en-US",
+                                  "active_handlers": [{"skill_id": ["x"]}]})
+        self.assertEqual(sess.session_id, "s1")
+        self.assertEqual(sess.lang, "en-US")
+        self.assertEqual(sess.active_handlers, [])
+
+    def test_non_list_handlers_drops_field(self):
+        for bad in (5, True):
+            sess = Session.from_dict({"session_id": "s1", "active_handlers": bad})
+            self.assertEqual(sess.session_id, "s1")
+            self.assertEqual(sess.active_handlers, [])
+
+    def test_non_string_skill_id_drops_field(self):
+        sess = Session.from_dict({"session_id": "s1",
+                                  "active_handlers": [{"skill_id": 5}]})
+        self.assertEqual(sess.session_id, "s1")
+        self.assertEqual(sess.active_handlers, [])
+
+    def test_valid_shapes_kept(self):
+        sess = Session.from_dict({"active_handlers": [
+            {"skill_id": "a", "activated_at": 1.0}, ["b", 2.0]]})
+        self.assertEqual(sess.active_handlers, [
+            {"skill_id": "a", "activated_at": 1.0},
+            {"skill_id": "b", "activated_at": 2.0}])
+
+    def test_pair_form_unhashable_skill_id_drops_field(self):
+        sess = Session.from_dict({"converse_handlers": [[{"a": 1}, 5.0]]})
+        self.assertEqual(sess.converse_handlers, [])
+
+
+
+class TestPropagateKeepsClass(unittest.TestCase):
+    """OVOS-SESSION-1 §4: the derived session is a copy of the same class."""
+
+    def test_subclass_survives_propagate(self):
+        class Sub(Session):
+            pass
+        out = Sub(session_id="s1").propagate()
+        self.assertIs(type(out), Sub)
+        self.assertEqual(out.session_id, "s1")
+
+    def test_propagate_does_not_refill_omitted_default(self):
+        class Filling(Session):
+            def __init__(self, **kw):
+                kw.setdefault("lang", "xx-XX")
+                super().__init__(**kw)
+
+            @classmethod
+            def deserialize(cls, payload):
+                # A remote session is rebuilt without the local default.
+                sess = cls.__new__(cls)
+                sess.__dict__ = Session.from_dict(payload).__dict__
+                return sess
+
+        src = Filling.deserialize({"session_id": "remote-1"})
+        out = src.propagate()
+        self.assertIs(type(out), Filling)
+        self.assertEqual(out.to_dict(), src.to_dict())
+        self.assertIsNone(out.lang)
+
+
 if __name__ == "__main__":
     unittest.main()

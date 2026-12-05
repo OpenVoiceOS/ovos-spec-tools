@@ -171,3 +171,24 @@ class TestSlotCandidates(unittest.TestCase):
         ctx = {"bio.skill:person": {"value": "Alice"}, "person": {"value": "Bob"}}
         self.assertEqual(context_slot_candidates(ctx, ["person"], "bio.skill"),
                          {"person": "Alice"})
+
+
+class TestWrongTypedExpiry(unittest.TestCase):
+    """OVOS-CONTEXT-1 §2: ``turns_remaining`` is an integer and ``expires_at`` a number."""
+
+    def test_string_turns_remaining_is_not_live(self):
+        self.assertIs(is_live({"value": 1, "turns_remaining": "3"}), False)
+
+    def test_string_expires_at_is_not_live(self):
+        self.assertIs(is_live({"value": 1, "expires_at": "9999999999"}), False)
+
+    def test_gate_ignores_wrong_typed_entry(self):
+        ctx = {"o:k": {"value": 1, "turns_remaining": "3"}}
+        self.assertIs(gate_satisfied(ctx, ["k"], None, "o"), False)
+
+    def test_decrement_skips_wrong_typed_entry(self):
+        ctx = {"k": {"value": 1, "turns_remaining": "3"},
+               "j": {"value": 1, "turns_remaining": 3}}
+        decrement(ctx)
+        self.assertEqual(ctx["k"]["turns_remaining"], "3")
+        self.assertEqual(ctx["j"]["turns_remaining"], 2)
