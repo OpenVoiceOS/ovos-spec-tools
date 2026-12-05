@@ -623,3 +623,13 @@ class TestMirrorGuardIntentPairs(unittest.TestCase):
         self.assertFalse(guard(_Msg("skill-x:food.order", data)))
         clk["t"] = 2.0
         self.assertFalse(guard(_Msg("skill-x:food.order.intent", data)))
+
+
+class TestStopDispatchExactTopic(unittest.TestCase):
+    """OVOS-STOP-1 §2: only the exact topic ``<skill_id>:stop`` is the targeted stop."""
+
+    def test_exact_topic_maps(self):
+        self.assertEqual(migration_counterpart("a:stop"), "a.stop")
+
+    def test_trailing_newline_does_not_map(self):
+        self.assertIsNone(migration_counterpart("a:stop\n"))

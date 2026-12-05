@@ -381,12 +381,12 @@ MIGRATION_PAYLOAD_TRANSFORMS: Dict[str, Tuple[PayloadTransform, PayloadTransform
 #: OVOS-STOP-1 §2: a targeted stop is the dispatch ``<skill_id>:stop``, and
 #: ``stop`` is a reserved intent name (OVOS-INTENT-4 §5.3). It maps to the
 #: legacy ``<skill_id>.stop``. The reverse form is ambiguous and is not mapped.
-_STOP_DISPATCH_RE = _re.compile(r"^(?P<skill_id>[^:]+):stop$")
+_STOP_DISPATCH_RE = _re.compile(r"(?P<skill_id>[^:]+):stop")
 
 
 def _stop_dispatch_legacy(topic: str) -> Optional[str]:
     """Legacy ``<skill_id>.stop`` counterpart of a spec ``<skill_id>:stop``, else None."""
-    m = _STOP_DISPATCH_RE.match(topic)
+    m = _STOP_DISPATCH_RE.fullmatch(topic)
     return f"{m.group('skill_id')}.stop" if m else None
 
 
