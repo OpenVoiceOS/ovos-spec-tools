@@ -21,7 +21,6 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import Hashable
 from copy import deepcopy
 from threading import RLock
 from typing import Any, Dict, List, Optional, Union
@@ -445,6 +444,8 @@ class Session:
         The legacy ``[skill_id, activated_at]`` pair is also accepted
         (PIPELINE-1 §7.1 / CONVERSE-1 §2.1).
         """
+        if handlers and not isinstance(handlers, (list, tuple)):
+            raise MalformedSession("expected an array of handler objects (§3)")
         out: List[Dict[str, Any]] = []
         seen = set()
         for entry in handlers or []:
@@ -458,7 +459,7 @@ class Session:
                 continue
             if not skill_id:
                 continue
-            if not isinstance(skill_id, Hashable):
+            if not isinstance(skill_id, str):
                 raise MalformedSession(
                     "handler skill_id must be a string (§2)")
             if skill_id in seen:
@@ -673,7 +674,7 @@ class Session:
 
     def propagate(self) -> "Session":
         """A deep copy for a derived Message (§4). Unknown wire keys travel in the raw ``context``."""
-        return type(self).from_dict(self.to_dict())
+        return type(self).deserialize(self.to_dict())
 
     @classmethod
     def materialize_default(cls) -> "Session":

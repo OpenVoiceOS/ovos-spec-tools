@@ -864,10 +864,6 @@ class TestWrongTypedSessionIdIsLogged(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestResetOnSubclass(unittest.TestCase):
     """OVOS-SESSION-2 §5.1: the reset clears the extras the store uses."""
 
@@ -878,3 +874,7 @@ class TestResetOnSubclass(unittest.TestCase):
         SM.reset_default_session()
         self.assertEqual(SessionManager._extras, {})
         self.assertEqual(SM._extras, {})
+
+
+if __name__ == "__main__":
+    unittest.main()
