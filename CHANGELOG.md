@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.18.0a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.18.0a2) (2026-12-05)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.18.0a1...1.18.0a2)
+
+**Merged pull requests:**
+
+- refactor: shorter docstrings and simpler code [\#205](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/205) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.18.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.18.0a1) (2026-12-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.17.2a2...1.18.0a1)
@@ -380,10 +388,6 @@
 ## [1.6.3a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.6.3a1) (2026-08-12)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.6.2a1...1.6.3a1)
-
-**Merged pull requests:**
-
-- fix: normalize\_for\_match shields whole {slot} spans from punctuation/diacritic folding [\#100](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/100) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.6.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.6.2a1) (2026-08-11)
 
