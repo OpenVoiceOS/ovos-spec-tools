@@ -673,7 +673,7 @@ class Session:
 
     def propagate(self) -> "Session":
         """A deep copy for a derived Message (§4). Unknown wire keys travel in the raw ``context``."""
-        return Session.from_dict(self.to_dict())
+        return type(self).from_dict(self.to_dict())
 
     @classmethod
     def materialize_default(cls) -> "Session":

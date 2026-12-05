@@ -733,3 +733,14 @@ class TestMalformedHandlerSkillId(unittest.TestCase):
         sess = Session.from_dict({"converse_handlers": [[{"a": 1}, 5.0]]})
         self.assertEqual(sess.converse_handlers, [])
 
+
+
+class TestPropagateKeepsClass(unittest.TestCase):
+    """OVOS-SESSION-1 §4: the derived session is a copy of the same class."""
+
+    def test_subclass_survives_propagate(self):
+        class Sub(Session):
+            pass
+        out = Sub(session_id="s1").propagate()
+        self.assertIs(type(out), Sub)
+        self.assertEqual(out.session_id, "s1")
