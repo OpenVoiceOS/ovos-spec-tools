@@ -935,5 +935,5 @@ class SessionManager:
             sess = cls.session_cls.deserialize({"session_id": DEFAULT_SESSION_ID})
             cls.sessions[DEFAULT_SESSION_ID] = sess
             cls.default_session = sess
-            cls._extras = {}
+            cls._extras.clear()
         return sess
