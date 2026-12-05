@@ -57,58 +57,22 @@ _log = logging.getLogger(__name__)
 INPUT_DIRECTION_ROLES = (".intent", ".entity", ".voc", ".blacklist",
                          ".required")
 
-#: The roles the bare-pipe rule applies to. ``.dialog`` is in the set although
-#: it is output-direction, because OVOS-INTENT-2 §4.2 says a ``.dialog``
-#: phrase "uses the metacharacters ``( ) [ ] { } |`` structurally and
-#: therefore cannot contain any of them as literal spoken text", and makes
-#: each line "a template using expansion". A pipe in a rendered phrase is
-#: therefore structural, not punctuation. ``.prompt`` is out: OVOS-INTENT-2
-#: §4.4 makes it a whole-file document, not a template.
+#: The roles of the bare-pipe rule. ``.dialog`` is one of them although it is
+#: output-direction: OVOS-INTENT-2 §4.2 makes each ``.dialog`` line a template
+#: in which ``|`` is structural. ``.prompt`` is not a template (§4.4).
 BARE_PIPE_ROLES = INPUT_DIRECTION_ROLES + (".dialog",)
 
 
 def bare_pipe_reason(template: str) -> Optional[str]:
-    """Say why *template* is non-conformant for a BARE_PIPE_ROLES role, or None.
+    """Why *template* is malformed for a BARE_PIPE_ROLES role, or None.
 
-    A pipe outside a group is the case. OVOS-INTENT-1 §3.6 states the rule in
-    one bullet, by name, under "The following forms are **malformed**; a tool
-    MUST reject any template that contains one":
+    OVOS-INTENT-1 §3.6: a ``|`` outside every ``( … )`` and ``[ … ]`` group is
+    malformed. §3.2 gives the pipe a meaning inside a group only, and §2
+    forbids the metacharacters as literal input. ``plata|argent`` means two
+    lines or the group ``(plata|argent)``.
 
-    - **Pipe outside a group** — a ``|`` that is inside no group, where a
-      group is either ``( … )`` (§3.2) or ``[ … ]``, which §3.3 defines as the
-      group ``(x|)``. ``a|b`` written without either bracket is the malformed
-      form.
-
-    The derivation below is the background the bullet compresses, and it is
-    kept because it says WHY the form cannot be literal text:
-
-    - OVOS-INTENT-1 §3.2: "Parentheses enclose **branches** separated by the
-      pipe ``|``. A group's branches are its ``|``-separated segments". The
-      pipe is a branch separator inside a group, and §3.2 gives it no meaning
-      anywhere else.
-    - OVOS-INTENT-1 §3.1: "Any run of characters that is not a grammar token
-      is literal text." Read alone this makes a bare pipe literal text.
-    - OVOS-INTENT-1 §2, on the input-direction templates ``.intent``,
-      ``.entity``, ``.voc`` and ``.blacklist``: "The grammar metacharacters
-      ``( ) [ ] { } | < >`` **cannot occur as literal input**".
-
-    So the bare pipe is literal text of a character §2 forbids, and
-    OVOS-INTENT-1 §6.2 step 2 tells an engine to "verify the templates conform
-    to §2-§3". ``plata|argent`` in an ``.entity`` is malformed; the author
-    means either two lines or one group, ``(plata|argent)``.
-
-    A pipe inside ``(...)`` or ``[...]`` is a branch separator and is fine:
-    ``a [b|c] d`` is a well-formed optional group with branches. A pipe inside
-    ``{...}`` or ``<...>`` is not reported here, because the slot-name and
-    vocabulary-name rules (§3.4, §3.7) already reject it with a better message
-    and this must not report the same fault twice.
-
-    Args:
-        template: one template line, as the §3 reader returns it.
-
-    Returns:
-        A sentence naming the fault, for a caller to put after ``file:line``,
-        or ``None`` when the template has no bare pipe.
+    A pipe inside ``{...}`` or ``<...>`` is not reported: the name rules
+    (§3.4, §3.7) reject it.
     """
     depth = 0          # ( ) and [ ] nesting: a pipe in here separates branches
     in_name = 0        # { } and < >: another rule owns what is in here
@@ -129,14 +93,7 @@ def bare_pipe_reason(template: str) -> Optional[str]:
 
 
 def _check_bare_pipe(template: str) -> None:
-    """Raise for a pipe outside a group, as §3.6 requires of every tool.
-
-    ``expand`` is the entry point every other consumer of this library calls,
-    and §3.6 puts the duty on the tool, not on one of its entry points: the
-    eight other malformed forms already raise from here, so the ninth does
-    too. ``lint`` and ``LocaleResources`` keep their own friendlier message
-    with a file and a line, and reach the same verdict.
-    """
+    """Raise MalformedTemplate for a pipe outside a group (§3.6)."""
     reason = bare_pipe_reason(template)
     if reason is not None:
         raise MalformedTemplate(f"{template!r}: {reason}")
@@ -154,18 +111,11 @@ _NAME_RE = re.compile(r"[a-z][a-z0-9_]*")
 # forbid the matching bracket so a malformed/nested token cannot be matched.
 _SLOT_TOKEN_RE = re.compile(r"\{([^{}]*)\}")
 _VOC_TOKEN_RE = re.compile(r"<([^<>]*)>")
-# The double-brace slot spelling ``{{name}}`` (OVOS-INTENT-1 §3.4) — an
-# equivalent form of the single-brace named slot. It is folded to ``{name}``
-# before any other parsing. The interior forbids braces so the token is flat,
-# and the form is matched here (and folded) **before** the single-brace token
-# is ever considered, so ``{{x}}`` is read as one slot and never mis-parsed as
-# ``{`` + ``{x}`` + ``}``.
+# ``{{name}}`` (OVOS-INTENT-1 §3.4) is folded to ``{name}`` before any other
+# parsing, so it is never read as ``{`` + ``{x}`` + ``}``.
 _DOUBLE_SLOT_TOKEN_RE = re.compile(r"\{\{([^{}]*)\}\}")
-# A well-formed type prefix on a slot token: `type:name`, both halves obeying
-# the §3.4 charset. Matched strictly so a malformed prefix (`number:`, `:x`,
-# `a:b:c`) is left untouched here and falls through to `_check_names`, which
-# rejects it via the ordinary name-charset check (its content still contains
-# a bare `:`, which no valid name may contain).
+# A well-formed `type:name` prefix. A malformed prefix (`number:`, `:x`,
+# `a:b:c`) does not match, and `_check_names` rejects it.
 _TYPE_PREFIX_RE = re.compile(r"\A([a-z][a-z0-9_]*):([a-z][a-z0-9_]*)\Z")
 # Two named slots in a sample with only whitespace between them.
 _ADJACENT_SLOTS_RE = re.compile(r"\}\s*\{")
@@ -228,30 +178,6 @@ def _expand(template: str,
             direction: str = INPUT_DIRECTION) -> List[str]:
     """Expand ``template``; ``stack`` is the chain of vocabularies being
     resolved, for cycle detection."""
-    _check_direction(direction)
-    if not isinstance(template, str):
-        raise MalformedTemplate(f"template must be a string, got {type(template)!r}")
-
-    # Fold the double-brace slot spelling ``{{name}}`` to the canonical
-    # single-brace ``{name}`` (OVOS-INTENT-1 §3.4) before any other parsing,
-    # so the two spellings are exactly equivalent and every downstream check
-    # (balance, names, slot-only, adjacency, repetition) sees one slot form.
-    # Done first — and matching the double form before the single — so
-    # ``{{x}}`` is never mis-read as ``{`` + ``{x}`` + ``}``.
-    template = fold_double_braces(template)
-    template = strip_type_prefixes(template)
-
-    _check_balanced(template)
-    _check_names(template)
-    _check_bare_pipe(template)
-
-    # Slot-only template (§3.6): the whole template is a single named slot.
-    if (direction == INPUT_DIRECTION
-            and _SLOT_TOKEN_RE.fullmatch(template.strip())):
-        raise MalformedTemplate(
-            f"slot-only template {template!r}: a template must carry at least "
-            f"one literal word")
-
     return list(_iter_expand(template, vocabularies, stack,
                              direction=direction))
 
@@ -260,15 +186,11 @@ def iter_expand(template: str,
                 vocabularies: Optional[Dict[str, Sequence[str]]] = None,
                 *,
                 direction: str = INPUT_DIRECTION) -> Iterator[str]:
-    """Lazily expand a template to its sample set (OVOS-INTENT-1 §4).
+    """The samples that :func:`expand` returns, in the same order, one at a time (OVOS-INTENT-1 §4).
 
-    Yields exactly the samples ``expand`` returns, in the same first-seen
-    order, WITHOUT materializing the Cartesian product: a consumer that
-    needs only the first N samples of a combinatorially large template
-    (``itertools.islice``) pays for N, not for the full product. Validation
-    behaves as in ``expand``: template-level malformedness raises before the
-    first yield; per-sample checks raise when the offending sample is
-    reached. ``direction`` reads as in ``expand``.
+    The product is not built in memory, so the first N samples of a large
+    template (``itertools.islice``) cost N. A malformed template raises before
+    the first sample, and a malformed sample raises when it is reached.
     """
     yield from _iter_expand(template, dict(vocabularies or {}), (),
                             direction=direction)
@@ -282,6 +204,7 @@ def _iter_expand(template: str,
     _check_direction(direction)
     if not isinstance(template, str):
         raise MalformedTemplate(f"template must be a string, got {type(template)!r}")
+    # §3.4: fold ``{{name}}`` first, so that every check sees one slot form.
     template = fold_double_braces(template)
     template = strip_type_prefixes(template)
     _check_balanced(template)
@@ -307,28 +230,19 @@ def _iter_expand(template: str,
 
 
 def fold_double_braces(template: str) -> str:
-    """Fold every ``{{name}}`` to the equivalent ``{name}`` (§3.4).
+    """Fold every ``{{name}}`` to ``{name}`` (§3.4).
 
-    The double-brace spelling is matched and replaced **before** the
-    single-brace token is ever examined, so ``{{x}}`` collapses to ``{x}`` as
-    a single slot rather than being read as ``{`` + ``{x}`` + ``}``. The
-    interior is carried through verbatim, so an ill-formed interior survives
-    to be rejected by the same §3.4 name check that guards ``{name}``.
+    The interior is kept verbatim, for the §3.4 name check to reject when it
+    is malformed.
     """
     return _DOUBLE_SLOT_TOKEN_RE.sub(lambda m: "{" + m.group(1) + "}", template)
 
 
 def strip_type_prefixes(template: str) -> str:
-    """Strip a well-formed ``type:`` prefix off every slot, folding it to
-    ``{name}`` (§3.4, §4.1).
+    """Fold every ``{type:name}`` to ``{name}`` (§3.4, §4.1). Run it after :func:`fold_double_braces`.
 
-    Runs after :func:`fold_double_braces`, so both brace spellings reach this
-    as ``{type:name}``. A slot whose type is not one of :data:`REGISTERED_TYPES`
-    degrades the same way — the prefix is stripped and a warning logged
-    (§3.6) — because the degrade rule makes an unregistered type exactly as
-    portable as no type at all. A malformed prefix (empty type, empty name, or
-    more than one colon) does not match :data:`_TYPE_PREFIX_RE` and is left
-    untouched, to be rejected by :func:`_check_names`'s ordinary charset check.
+    A type outside :data:`REGISTERED_TYPES` is also stripped, with a warning
+    (§3.6). A malformed prefix is left for :func:`_check_names` to reject.
     """
     def _fold(match: "re.Match[str]") -> str:
         content = match.group(1)
@@ -442,18 +356,10 @@ def _convert_optionals(template: str) -> str:
 
 
 def _fold_single_branch_groups(template: str) -> str:
-    """Fold every single-branch group to its bare branch (§3.6).
+    """Fold every single-branch group to its bare branch, with a warning (§3.6): ``(word)`` is ``word``.
 
-    A single-branch group ``(word)`` is degenerate, not malformed:
-    ``(word)`` == ``word``. OVOS-INTENT-1 §3.5: "Expansion groups MAY be
-    nested without limit." Folding runs bottom-up: an inner group's ``)``
-    closes (and is folded or left as a kept multi-branch group) before its
-    enclosing group's own branch count is read off the text, so a `|`
-    belonging to a nested, already-resolved group is never mistaken for
-    the enclosing group's own separator. Doing this before any multi-
-    branch group is expanded also means each syntactic occurrence, at
-    whatever depth, warns exactly once — folding after branching would
-    warn once per branch of every enclosing multi-branch group instead.
+    Groups nest (§3.5), so folding runs bottom-up. It runs before any group
+    is expanded, so each occurrence warns once.
     """
     output: List[str] = []
     stack: List[List[str]] = []
@@ -535,59 +441,17 @@ def inline_keywords(
     *,
     max_values: Optional[int] = None,
 ) -> str:
-    """Inline ``<keyword>`` references as ``(v1|v2|…)`` alternation groups.
+    """Inline each ``<keyword>`` reference as a ``(v1|v2|…)`` group and return the template.
 
-    Partial application of OVOS-INTENT-1 §4.1 step 1 (resolve ``<name>``
-    references) that stops **before** the rest of expansion: §3.7 / §4.1 define
-    a ``<name>`` reference as equivalent to the alternative group of the
-    vocabulary's members written in its place, and this returns exactly that
-    rewritten *template* rather than the fully enumerated sample set. It exists
-    because engines like Padatious do not look up ``.voc`` files at runtime —
-    they need keywords baked into the template body as standard ``(a|b|c)``
-    alternations, then expand the result themselves.
-
-    Unlike :func:`expand`, this is intentionally lenient and **not** a
-    conformant expander: it does no §3.6 validation and leaves an unknown
-    keyword's angle brackets stripped as literal text rather than raising
-    :class:`MalformedTemplate` for an undefined reference. Feed its output to
+    This is OVOS-INTENT-1 §4.1 step 1 alone, for engines such as Padatious
+    that expand the template themselves. It does no §3.6 validation, and a
+    keyword that ``vocabularies`` does not hold becomes literal text. Use
     :func:`expand` for the validated sample set.
 
-    By default **every** value of a keyword is inlined (no silent truncation).
-    Resolution recurses through nested references — ``<a>`` inside ``<b>`` — and
-    a reference cycle raises :class:`MalformedTemplate` per OVOS-INTENT-1 §4.1,
-    rather than being cut off at an arbitrary depth.
+    Raises MalformedTemplate for a reference cycle (§4.1), and for a keyword
+    with more than ``max_values`` values: §4.3 permits a limit that refuses,
+    not one that truncates. ``None`` inlines every value.
 
-    Parameters
-    ----------
-    template
-        Template string with ``<keyword>`` references.
-    vocabularies
-        Flat ``{keyword: [values]}`` mapping.  If ``None`` or empty the
-        template is returned unchanged.
-    max_values
-        Optional bound on the number of values inlined per keyword. ``None``
-        (the default) inlines **all** values. OVOS-INTENT-1 §4.3 permits an
-        expander to *refuse* (not silently drop) a template whose expansion
-        exceeds a documented limit; accordingly, when a keyword has more than
-        ``max_values`` members this **raises** :class:`MalformedTemplate`. It
-        never silently truncates the value list.
-
-    Returns
-    -------
-    str
-        Template with all ``<keyword>`` references inlined as ``(a|b|c)``
-        groups.  Keywords not found in ``vocabularies`` have their angle
-        brackets stripped and become literal text.
-
-    Raises
-    ------
-    MalformedTemplate
-        On a reference cycle (OVOS-INTENT-1 §4.1), or when a keyword's value
-        count exceeds an explicit ``max_values`` bound (OVOS-INTENT-1 §4.3,
-        refuse-and-document).
-
-    Example
-    -------
     >>> inline_keywords("<turn_on> [the] {name}",
     ...                 {"turn_on": ["turn on", "switch on"]})
     '(turn on|switch on) [the] {name}'
@@ -617,23 +481,18 @@ def _inline_keywords(template: str,
 
         vals = vocabularies.get(name)
         if not vals:
-            # Lenient: an unknown keyword is left as literal text (brackets
-            # stripped) rather than raising. Skip past it so the leftmost-first
-            # scan continues and an undefined reference cannot loop forever.
+            # Lenient: an unknown keyword becomes literal text. Continue past
+            # it, so that the scan ends.
             template = (template[:match.start()] + name
                         + template[match.end():])
             continue
 
         if max_values is not None and len(vals) > max_values:
-            # §4.3 permits a documented limit enforced by REFUSING — never by
-            # silently dropping values (which would be data loss).
             raise MalformedTemplate(
                 f"vocabulary <{name}> has {len(vals)} values, exceeding the "
                 f"max_values bound of {max_values} (OVOS-INTENT-1 §4.3: a limit "
                 f"is enforced by refusing, not by truncating)")
 
-        # Resolve any nested references inside each value before substituting,
-        # carrying this name on the stack for cycle detection.
         resolved_vals = [
             _inline_keywords(v, vocabularies, max_values, stack + (name,))
             for v in vals
