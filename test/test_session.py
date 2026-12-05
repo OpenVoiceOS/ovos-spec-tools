@@ -717,3 +717,19 @@ class TestHashable(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestMalformedHandlerSkillId(unittest.TestCase):
+    """OVOS-SESSION-1 §2: a wrong-typed field is dropped and the rest is kept."""
+
+    def test_unhashable_skill_id_drops_field(self):
+        sess = Session.from_dict({"session_id": "s1", "lang": "en-US",
+                                  "active_handlers": [{"skill_id": ["x"]}]})
+        self.assertEqual(sess.session_id, "s1")
+        self.assertEqual(sess.lang, "en-US")
+        self.assertEqual(sess.active_handlers, [])
+
+    def test_pair_form_unhashable_skill_id_drops_field(self):
+        sess = Session.from_dict({"converse_handlers": [[{"a": 1}, 5.0]]})
+        self.assertEqual(sess.converse_handlers, [])
+

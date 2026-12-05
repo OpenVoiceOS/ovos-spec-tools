@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Hashable
 from copy import deepcopy
 from threading import RLock
 from typing import Any, Dict, List, Optional, Union
@@ -455,7 +456,12 @@ class Session:
                 activated_at = entry[1] if len(entry) > 1 else time.time()
             else:
                 continue
-            if not skill_id or skill_id in seen:
+            if not skill_id:
+                continue
+            if not isinstance(skill_id, Hashable):
+                raise MalformedSession(
+                    "handler skill_id must be a string (§2)")
+            if skill_id in seen:
                 continue
             seen.add(skill_id)
             out.append({"skill_id": skill_id, "activated_at": activated_at})
