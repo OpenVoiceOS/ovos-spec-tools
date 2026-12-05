@@ -1,35 +1,11 @@
-"""Plugin-agnostic intent-definition primitives for the OVOS-INTENT-4 keyword model.
+"""The keyword intent model of OVOS-INTENT-4 §5: :class:`IntentBuilder` and :class:`Intent`.
 
-This module is a clean, dependency-light ``IntentBuilder`` / ``Intent`` pair —
-the plugin-agnostic form of the intent-definition classes ``ovos-workshop``
-exposes to skills. It carries **no** ``adapt`` dependency: it is pure data
-describing the **structure** of a keyword intent —
-which vocabularies are *required*, *optional*, *one_of*, or *excluded* — exactly
-as OVOS-INTENT-4 §5 defines the ``ovos.intent.register.keyword`` payload.
+The classes hold the structure of a keyword intent: the vocabulary names that
+are required, optional, one-of or excluded. They have no matching logic and no
+``adapt`` dependency. A producer inlines the samples of each vocabulary when it
+builds the ``ovos.intent.register.keyword`` payload (§5.1).
 
-The split of responsibility, per OVOS-INTENT-4 §5.1, is:
-
-- the **builder** captures the intent *structure* (vocabulary **names** under
-  each role) — that is all a skill expresses when it writes
-  ``IntentBuilder("Foo").require("Set").one_of("Up", "Down").build()``;
-- a **producer** (the skill loader) later inlines each vocabulary's expanded
-  ``samples`` to form the wire :meth:`Intent.to_keyword_payload` descriptors —
-  file paths never cross the bus (§5.1).
-
-Because samples are inlined downstream, the descriptors this module emits carry
-``name`` only by default. A producer that already has the expanded samples may
-supply them through the ``samples`` argument of :meth:`Intent.to_keyword_payload`.
-
-The public API is **source-compatible** with the ``ovos-workshop`` classes it
-replaces, so skills and intent engines can re-point their imports here without
-code changes:
-
-- ``IntentBuilder(name).require(t, attribute_name=None, optional=False)``,
-  ``.optionally(t, attribute_name=None)``, ``.one_of(*args)``,
-  ``.exclude(t)``, ``.build()``, ``.name``;
-- ``Intent(name, requires, at_least_one, optional, excludes)`` exposing
-  ``.name``, ``.requires``, ``.at_least_one``, ``.optional``, ``.excludes``;
-- :func:`open_intent_envelope` reconstructing an :class:`Intent` from a Message.
+The API is source-compatible with the ``ovos-workshop`` classes of the same names.
 """
 from __future__ import annotations
 
@@ -55,42 +31,24 @@ __all__ = [
     "voc_match",
 ]
 
-# RFC 3339 timestamp, as OVOS-INTENT-1 §5.6 fixes for the `date` type: a
-# calendar date and time, offset either as `Z` or `+HH:MM` / `-HH:MM`. RFC 3339
-# is an ABNF grammar and ABNF string literals are case-insensitive, so the date
-# and time separator and the UTC offset are accepted in either case:
-# `2026-04-12t00:00:00z` is a conforming timestamp.
+# OVOS-INTENT-1 §5.6 `date`: an RFC 3339 timestamp. RFC 3339 literals are
+# case-insensitive, so `t` and `z` are accepted.
 _RFC3339_RE = re.compile(
     r"\A\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})\Z")
 # `color`'s `hex` field (§5.6): a lowercase `#rrggbb` string.
 _HEX_COLOR_RE = re.compile(r"\A#[0-9a-f]{6}\Z")
 # `location`'s `kind` field (§5.6): a place is a city, a country or a region.
 _LOCATION_KINDS = ("city", "country", "region")
-# `language`'s `code` field (§5.6): a BCP-47 language tag in lowercase. This
-# checks the tag is well formed (subtags of 1-8 alphanumerics, the primary
-# subtag alphabetic, or a private-use `x-` tag), never that a registry lists
-# it: a registry check would reject a tag the producer's registry has and this
-# consumer's does not.
+# `language`'s `code` field (§5.6): a well-formed BCP-47 tag in lowercase. No
+# registry is consulted, because the registries of producer and consumer differ.
 _BCP47_RE = re.compile(r"\A([a-z]{2,8}|x)(-[a-z0-9]{1,8})*\Z")
-# `timezone`'s `tz` field (§5.6): an IANA time zone name. This checks the name
-# shape only — `/`-separated components, each starting with a capital letter.
-# Every name in the 2026a database matches it (`localtime`, which is a local
-# symlink rather than a database name, does not), and it rejects strings that
-# cannot be a zone name at all. The full check needs the zone table, and a
-# table check belongs to a consumer that resolves the zone: this validator
-# rejecting a zone that the producer's tzdata has and this one's does not
-# would break the interoperation the value exists for.
+# `timezone`'s `tz` field (§5.6): the shape of an IANA zone name. The zone
+# table is not consulted, because the tzdata of producer and consumer differ.
 _IANA_TZ_RE = re.compile(r"\A[A-Z][A-Za-z0-9_+-]*(?:/[A-Z][A-Za-z0-9._+-]*)*\Z")
 
 
 class MalformedTypedSlots(ValueError):
-    """A ``data.typed_slots`` map that violates OVOS-INTENT-1 §5.6.
-
-    Raised for a type key outside :data:`~ovos_spec_tools.expansion.REGISTERED_TYPES`,
-    an entry missing or adding to its three keys (``span``, ``surface``,
-    ``value``), a malformed ``span``, or a ``value`` that does not fit the
-    normalized form §5.6 fixes for its type.
-    """
+    """A ``data.typed_slots`` map that breaks OVOS-INTENT-1 §5.6."""
 
 # A keyword role entry as the legacy adapt/workshop classes stored it:
 # ``(entity_type, attribute_name)`` for required/optional, a bare entity type
@@ -99,46 +57,23 @@ RoleEntry = Tuple[str, str]
 
 
 class MalformedIntent(ValueError):
-    """A keyword intent that violates an OVOS-INTENT-3 §4.2 structural MUST.
+    """A keyword intent that breaks OVOS-INTENT-3 §4.2.
 
-    Raised when a built / emitted intent breaks one of the two §4.2
-    well-formedness MUSTs:
-
-    - it declares **no** ``required`` and **no** ``one-of`` constraint, so
-      nothing must be present for it to match ("an intent with only optional
-      and excluded constraints has nothing that must be present and is
-      malformed");
-    - it lists the **same vocabulary under two different roles** ("a vocabulary
-      MUST appear under at most one role within a single intent. Listing the
-      same vocabulary under two roles … is contradictory and malformed").
-
-    These are the data-model counterparts of the checks the locale linter
-    already performs; raising at build/emit time means an invalid keyword
-    intent is rejected before it can be registered on the bus.
+    It has no ``required`` and no ``one-of`` constraint, or it lists one
+    vocabulary under two roles.
     """
 
 
 class Intent:
-    """A built keyword-intent **definition** — name plus the four role lists.
+    """A keyword intent definition: a name and four role lists (OVOS-INTENT-4 §5.2). It has no matching logic.
 
-    This mirrors the attribute surface of the legacy ``ovos-workshop`` /
-    ``adapt`` ``Intent`` so existing readers keep working:
+    - ``requires``: ``[(entity_type, attribute_name)]``, each must occur.
+    - ``at_least_one``: ``[(entity_type, ...)]``, one member of each group must occur.
+    - ``optional``: ``[(entity_type, attribute_name)]``, captured when present.
+    - ``excludes``: ``[entity_type]``, any occurrence suppresses the match.
 
-    - ``name`` (str) — the intent name (skills munge it to
-      ``<skill_id>:<name>`` before registration);
-    - ``requires`` — ``list[(entity_type, attribute_name)]``; every entry MUST
-      occur (OVOS-INTENT-4 §5.2 ``required``);
-    - ``at_least_one`` — ``list[tuple[entity_type, ...]]``; each inner tuple is
-      a group, one member of which MUST occur (§5.2 ``one_of``);
-    - ``optional`` — ``list[(entity_type, attribute_name)]``; captured if
-      present (§5.2 ``optional``);
-    - ``excludes`` — ``list[entity_type]``; any occurrence suppresses the
-      match (§5.2 ``excluded``).
-
-    Unlike the legacy class this carries **no matching logic** — matching is a
-    pipeline-plugin concern (OVOS-PIPELINE-1). It is pure data: the structural
-    half of a ``ovos.intent.register.keyword`` registration, ready for a
-    producer to inline vocabulary samples into (§5.1).
+    ``requires`` and ``optional`` also accept a bare ``entity_type``, and
+    ``excludes`` also accepts a pair.
     """
 
     def __init__(self, name: str = "",
@@ -146,16 +81,6 @@ class Intent:
                  at_least_one: Optional[Sequence] = None,
                  optional: Optional[Sequence] = None,
                  excludes: Optional[Sequence] = None):
-        """
-        Args:
-            name: the intent name.
-            requires: required entries, each ``(entity_type, attribute_name)``
-                or a bare ``entity_type`` (normalized to a pair).
-            at_least_one: ``one_of`` groups, each a sequence of entity types.
-            optional: optional entries, same shape as ``requires``.
-            excludes: excluded entity types, each a bare ``entity_type`` (a
-                ``(type, attr)`` pair is accepted and reduced to its type).
-        """
         self.name = name
         self.requires: List[RoleEntry] = [self._as_pair(r)
                                           for r in (requires or [])]
@@ -169,10 +94,7 @@ class Intent:
 
     @staticmethod
     def _as_pair(entry) -> RoleEntry:
-        """Normalize an entry to ``(entity_type, attribute_name)``.
-
-        Accepts a bare string (attribute defaults to the type) or any 2-tuple.
-        """
+        """``entry`` as ``(entity_type, attribute_name)``. A bare string names both."""
         if isinstance(entry, str):
             return (entry, entry)
         entity_type, attribute_name = entry[0], entry[1]
@@ -188,34 +110,18 @@ class Intent:
     # -- OVOS-INTENT-3 §4.2 well-formedness ----------------------------------
 
     def validate(self) -> "Intent":
-        """Reject an intent that violates an OVOS-INTENT-3 §4.2 structural MUST.
+        """Raise MalformedIntent for an intent that breaks OVOS-INTENT-3 §4.2, else return ``self``.
 
-        Enforces the two §4.2 well-formedness rules the spec calls ``MUST``:
-
-        - **(a)** a keyword intent **MUST** declare at least one ``required``
-          or ``one-of`` constraint — "an intent with only optional and
-          excluded constraints has nothing that must be present and is
-          malformed";
-        - **(b)** a vocabulary **MUST** appear under at most one role — listing
-          the same vocabulary under two roles (e.g. both required and excluded)
-          "is contradictory and malformed".
-
-        Returns ``self`` so it can be used inline (``Intent(...).validate()``).
-
-        Raises:
-            MalformedIntent: if either §4.2 rule is violated.
+        §4.2 requires at least one ``required`` or ``one-of`` constraint, and
+        each vocabulary under at most one role.
         """
-        # (a) at least one required or one-of must be present.
         if not self.requires and not self.at_least_one:
             raise MalformedIntent(
                 f"keyword intent {self.name!r} declares no required and no "
                 "one-of constraint — it has nothing that must be present "
                 "(OVOS-INTENT-3 §4.2)")
 
-        # (b) a vocabulary appears under at most one role. Collect every
-        # (vocabulary -> roles it appears in) and reject any vocabulary that
-        # spans more than one role. one-of vocabularies count once per name
-        # regardless of how many groups list them.
+        # A one-of vocabulary counts once, in however many groups it is.
         roles: Dict[str, set] = {}
         for name, _ in self.requires:
             roles.setdefault(name, set()).add("required")
@@ -240,14 +146,7 @@ class Intent:
     @staticmethod
     def _descriptor(name: str,
                     samples: Optional[Dict[str, List[str]]]) -> Dict[str, Any]:
-        """Build one §5.1 vocabulary descriptor for ``name``.
-
-        ``samples`` is an optional ``vocab_name -> samples`` map a producer may
-        supply when it has already expanded the vocabularies. When absent — the
-        usual builder-side case — only ``name`` is emitted and the producer is
-        expected to inline ``samples`` before the payload crosses the bus
-        (§5.1).
-        """
+        """The §5.1 descriptor of vocabulary ``name``, with its ``samples`` when the map has them."""
         descriptor: Dict[str, Any] = {"name": name}
         if samples and name in samples:
             descriptor["samples"] = list(samples[name])
@@ -257,32 +156,15 @@ class Intent:
                            lang: Optional[str] = None,
                            samples: Optional[Dict[str, List[str]]] = None
                            ) -> Dict[str, Any]:
-        """Emit the OVOS-INTENT-4 §5.2 keyword-registration structure.
+        """The OVOS-INTENT-4 §5.2 keyword registration payload.
 
-        Returns a dict with the four shape-stable role keys ``required``,
-        ``optional``, ``one_of``, ``excluded`` (§5.2 mandates all four are
-        present, even when empty), each a list of vocabulary descriptors (§5.1).
-        ``one_of`` is a list of groups, each a list of descriptors.
+        The four role keys ``required``, ``optional``, ``one_of`` and
+        ``excluded`` are always present (§5.2). ``skill_id`` and ``lang``
+        (§3.2) are included when given. ``samples`` maps a vocabulary name to
+        its expanded samples. Without it a descriptor holds the name only, and
+        the producer inlines the samples (§5.1).
 
-        Identity fields (``skill_id``, ``intent_name``, ``lang``; §3.2) are
-        included when provided — ``intent_name`` is always set from ``name``.
-        Vocabulary ``samples`` are inlined per descriptor only when the
-        ``samples`` map carries them; otherwise the producer inlines them
-        before emission (§5.1).
-
-        Args:
-            skill_id: optional ``skill_id`` identity field (§3.2).
-            lang: optional ``lang`` identity field (§3.2).
-            samples: optional ``vocab_name -> expanded samples`` map; when a
-                name is present its descriptor gains a ``samples`` entry.
-
-        Returns:
-            the §5.2 keyword payload structure.
-
-        A malformed intent (OVOS-INTENT-3 §4.2 — no required/one-of
-        constraint, or a vocabulary listed under two roles) is **logged as a
-        warning** rather than raised, so emitting stays backward-compatible;
-        call :meth:`validate` explicitly to reject before emit.
+        A malformed intent (OVOS-INTENT-3 §4.2) logs a warning and is still emitted.
         """
         try:
             self.validate()
@@ -321,12 +203,7 @@ class Intent:
 
 
 class IntentBuilder:
-    """Fluent builder for a keyword :class:`Intent` — adapt-free.
-
-    Source-compatible with the ``ovos-workshop`` / ``adapt`` ``IntentBuilder``:
-    it accumulates vocabulary **names** under the four OVOS-INTENT-4 §5 roles
-    and :meth:`build` freezes them into an :class:`Intent`. It captures only the
-    intent *structure* (§5.1) — no samples, no matching.
+    """Fluent builder of a keyword :class:`Intent`, source-compatible with the ``adapt`` ``IntentBuilder``.
 
     Example:
         >>> intent = (IntentBuilder("SetBrightness")
@@ -341,10 +218,6 @@ class IntentBuilder:
     """
 
     def __init__(self, intent_name: str):
-        """
-        Args:
-            intent_name: the name of the intent being built.
-        """
         self.name = intent_name
         self.requires: List[RoleEntry] = []
         self.at_least_one: List[Tuple[str, ...]] = []
@@ -353,17 +226,9 @@ class IntentBuilder:
 
     def require(self, entity_type: str, attribute_name: Optional[str] = None,
                 optional: bool = False) -> "IntentBuilder":
-        """Require (or, with ``optional=True``, optionally capture) a vocabulary.
+        """Require a vocabulary. ``attribute_name`` defaults to ``entity_type``.
 
-        Args:
-            entity_type: the vocabulary name.
-            attribute_name: name of the captured attribute on the match result;
-                defaults to ``entity_type``.
-            optional: when True, behaves like :meth:`optionally` — kept for
-                source-compatibility with the legacy signature.
-
-        Returns:
-            self, for chaining.
+        ``optional=True`` is :meth:`optionally`, as in the legacy signature.
         """
         if not attribute_name:
             attribute_name = entity_type
@@ -375,58 +240,26 @@ class IntentBuilder:
 
     def optionally(self, entity_type: str,
                    attribute_name: Optional[str] = None) -> "IntentBuilder":
-        """Optionally capture a vocabulary (OVOS-INTENT-4 §5.2 ``optional``).
-
-        Args:
-            entity_type: the vocabulary name.
-            attribute_name: captured-attribute name; defaults to ``entity_type``.
-
-        Returns:
-            self, for chaining.
-        """
+        """Capture a vocabulary when it is present (OVOS-INTENT-4 §5.2 ``optional``)."""
         if not attribute_name:
             attribute_name = entity_type
         self.optional.append((entity_type, attribute_name))
         return self
 
     def one_of(self, *args: str) -> "IntentBuilder":
-        """Require at least one of the given vocabularies (§5.2 ``one_of``).
-
-        Each call adds one **group**; at least one member of each group must
-        occur. Separate calls express ``one_of(A, B)`` *and* ``one_of(C, D)``.
-
-        Args:
-            *args: vocabulary names forming one group.
-
-        Returns:
-            self, for chaining.
-        """
+        """Require at least one of the given vocabularies (§5.2 ``one_of``). Each call adds one group."""
         self.at_least_one.append(tuple(args))
         return self
 
     def exclude(self, entity_type: str) -> "IntentBuilder":
-        """Forbid a vocabulary (§5.2 ``excluded``): its presence suppresses the
-        match.
-
-        Args:
-            entity_type: the vocabulary name to exclude.
-
-        Returns:
-            self, for chaining.
-        """
+        """Forbid a vocabulary (§5.2 ``excluded``)."""
         self.excludes.append(entity_type)
         return self
 
     def build(self) -> Intent:
-        """Freeze the accumulated roles into an :class:`Intent`.
+        """The accumulated roles as an :class:`Intent`.
 
-        A built intent should satisfy the OVOS-INTENT-3 §4.2 well-formedness
-        MUSTs (:meth:`Intent.validate`): declare at least one required or
-        one-of constraint, and not list a vocabulary under two roles. A
-        malformed builder state is **logged as a warning** rather than raised,
-        so ``build()`` stays backward-compatible — call :meth:`Intent.validate`
-        explicitly (or rely on the locale linter) to enforce §4.2 where you
-        want to reject.
+        A malformed intent (OVOS-INTENT-3 §4.2) logs a warning and is still returned.
         """
         intent = Intent(self.name, self.requires, self.at_least_one,
                         self.optional, self.excludes)
@@ -439,34 +272,20 @@ class IntentBuilder:
 
 
 def open_intent_envelope(message) -> Intent:
-    """Reconstruct an :class:`Intent` from a Message payload.
+    """The :class:`Intent` in ``message.data``, or in a raw dict.
 
-    Mirrors the legacy ``ovos-workshop`` helper: it reads an intent definition
-    out of ``message.data``. Both the legacy serialization keys
-    (``name`` / ``requires`` / ``at_least_one`` / ``optional`` / ``excludes``,
-    as produced by ``Intent.__dict__``) and the OVOS-INTENT-4 §5.2 wire keys
-    (``intent_name`` / ``required`` / ``one_of`` / ``optional`` / ``excluded``,
-    whose role entries are vocabulary descriptors) are accepted, so the helper
-    round-trips a definition serialized by either generation.
-
-    For §5.2 descriptors only the ``name`` is read into the role list — the
-    inlined ``samples`` are not part of the structural :class:`Intent`.
-
-    Args:
-        message: a Message-like object exposing a ``data`` mapping.
-
-    Returns:
-        the reconstructed :class:`Intent`.
+    It reads the legacy keys (``name``, ``requires``, ``at_least_one``,
+    ``optional``, ``excludes``) and the OVOS-INTENT-4 §5.2 wire keys
+    (``intent_name``, ``required``, ``one_of``, ``optional``, ``excluded``).
+    Of a §5.2 descriptor it keeps the ``name`` only.
     """
     data = getattr(message, "data", None)
     if data is None:
-        data = message  # tolerate being handed a raw dict
+        data = message
 
     name = data.get("name") or data.get("intent_name") or ""
 
     def _names(role) -> List[str]:
-        # Accept §5.2 descriptors ({"name": ...}), bare strings, or legacy
-        # (type, attr) pairs — reduce each to its vocabulary name.
         out = []
         for entry in role or []:
             if isinstance(entry, dict):
@@ -501,24 +320,11 @@ def open_intent_envelope(message) -> Intent:
 @lru_cache(maxsize=32)
 def _static_locale_resources(skill_locale: str,
                              core_locale: Optional[str]) -> "LocaleResources":
-    """Return a shared :class:`LocaleResources` for installed locale trees.
+    """A shared :class:`LocaleResources` for installed locale trees.
 
-    :func:`voc_match` accepts plain directory paths as a convenience, but
-    constructing a :class:`~ovos_spec_tools.resources.LocaleResources` is not
-    cheap: it snapshots every resource file it can see and expands each one.
-    A pipeline that calls ``voc_match(..., locale=SOME_DIR)`` once per
-    utterance would pay that whole cost on every utterance.
-
-    Reusing the instance is safe for exactly these arguments. Skill and core
-    trees are installed with their owning package, so
-    :class:`LocaleResources` already snapshots them at construction and treats
-    them as static for the instance lifetime — a long-lived instance (the way
-    ``ovos-core``'s stop service holds one) sees the same contents. Only the
-    user-override tree is kept live, and a call that supplies one is *not*
-    routed here.
-
-    Two threads racing here may each build an instance; one is then discarded.
-    That wastes work but cannot corrupt state, so the cache stays lock-free.
+    Construction expands every resource file, and skill and core trees do not
+    change while the process runs. A user-override tree is live, so a call
+    with one does not come here.
     """
     from ovos_spec_tools.resources import LocaleResources
 
@@ -530,45 +336,19 @@ def voc_match(utterance: str, voc_name: str, lang: str,
               exact: bool = False,
               strip_diacritics: bool = True,
               strip_punct: bool = True) -> bool:
-    """Load a named ``.voc`` and test whether ``utterance`` matches it.
+    """True when a sample of ``<voc_name>.voc`` in ``lang`` matches ``utterance`` (OVOS-INTENT-2 §4.3, whole words).
 
-    This is the plugin-agnostic equivalent of
-    ``OVOSAbstractApplication.voc_match`` / the skill ``voc_match`` — the
-    helper common-query, OCP, and other pipelines use without depending on
-    ``ovos-workshop``. It loads the ``<voc_name>.voc`` for ``lang`` and
-    matches with whole-word OVOS-INTENT-2 §4.3 semantics — identical to the
-    skill helper (so pipelines behave the same): a sample ``yes`` matches
-    ``"yes, please"`` but not ``"yesterday"``.
+    A sample ``yes`` matches ``"yes, please"`` and not ``"yesterday"``. A
+    resource that does not exist for the language gives False.
 
     Args:
-        utterance: the (ASR-normalized) text to test.
-        voc_name: the ``.voc`` base name (no extension).
-        lang: BCP-47 language tag of the resource to load.
-        locale: either a :class:`~ovos_spec_tools.resources.LocaleResources`
-            instance, or a ``locale/`` directory path (``str`` / ``Path``), or
-            a sequence of such paths searched in override-precedence order
-            (user, skill, core — see
-            :class:`~ovos_spec_tools.resources.LocaleResources`).
-
-            A bare directory fills the **skill** slot, and skill trees are
-            installed with their owning package —
-            :class:`LocaleResources` already snapshots them at construction
-            and treats them as static for the instance lifetime. So a bare
-            directory is loaded once per process and shared between calls,
-            which is what keeps a per-utterance caller off a full re-expansion
-            of the tree. Two ways to opt out, both already supported: pass the
-            live tree as the first element of a sequence, which fills the
-            **user** slot and is never shared, or construct a
-            :class:`LocaleResources` yourself and pass the instance — this
-            function uses it as given and caches nothing.
-        exact: require equality after normalization rather than whole-word
-            substring containment.
-        strip_diacritics: forwarded to the matcher.
-        strip_punct: forwarded to the matcher.
-
-    Returns:
-        ``True`` iff any ``.voc`` sample matches; ``False`` when the resource
-        does not exist for the language.
+        locale: a :class:`~ovos_spec_tools.resources.LocaleResources`, a
+            ``locale/`` directory, or a sequence of directories in the order
+            user, skill, core. One directory is a skill tree: it is loaded
+            once per process and shared between calls. To read a live tree,
+            give it first in a sequence (the user slot) or pass a
+            ``LocaleResources``.
+        exact: require equality after normalization, not containment.
     """
     from ovos_spec_tools.resources import LocaleResources
 
@@ -580,9 +360,6 @@ def voc_match(utterance: str, voc_name: str, lang: str,
         dirs = [str(p) for p in locale]
         if not dirs:
             return False
-        # Map the precedence-ordered dirs onto the user/skill/core slots, which
-        # LocaleResources searches in that same order. A single dir is the
-        # skill locale; the spare slots stay empty.
         if len(dirs) == 1:
             resources = _static_locale_resources(dirs[0], None)
         else:
@@ -599,9 +376,8 @@ def voc_match(utterance: str, voc_name: str, lang: str,
 def _validate_typed_slot_value(slot_type: str, value: Any) -> None:
     """Check ``value`` against the §5.6 normalized-value form for ``slot_type``."""
     if slot_type in ("number", "duration"):
-        # `math.isfinite` rejects NaN and the infinities: JSON has no such
-        # numbers, but Python's own `json` parses `NaN`, `Infinity` and
-        # `-Infinity` by default and gives floats, which are `Real`.
+        # Python's `json` parses `NaN` and `Infinity` to floats. JSON has no
+        # such numbers.
         if isinstance(value, bool) or not isinstance(value, Real) or \
                 not math.isfinite(value):
             raise MalformedTypedSlots(
@@ -665,37 +441,14 @@ def _validate_typed_slot_value(slot_type: str, value: Any) -> None:
 
 
 def validate_typed_slots(typed_slots: Dict[str, List[Dict[str, Any]]]) -> None:
-    """Validate a ``data.typed_slots`` map against OVOS-INTENT-1 §5.6.
+    """Raise MalformedTypedSlots for a ``data.typed_slots`` map that breaks OVOS-INTENT-1 §5.6.
 
-    Every key MUST be a registered type
-    (:data:`~ovos_spec_tools.expansion.REGISTERED_TYPES`) — an unregistered key
-    is a producer bug, not a hint an orchestrator can act on; drop it with
-    :func:`drop_unregistered_typed_slots` before this raises on it. Every entry
-    MUST carry exactly the three §5.6 keys ``span``, ``surface``, ``value``:
-    ``span`` a two-integer ``[start, end]`` pair with ``start <= end``,
-    ``surface`` a string, and ``value`` the normalized form §5.6 fixes for the
-    entry's type. A type's list MUST NOT be empty — §5.6: "a transformer that
-    computes a type and finds nothing of that kind MUST omit the type rather
-    than list it with an empty array, and an orchestrator that receives an
-    empty list for a type MUST drop that type before carrying the map onward".
-    A map with no types at all stays valid.
-
-    Two ``timezone`` entries MUST NOT share a surface at one span, per §5.6:
-    "One surface gives one entry with one zone, also when the surface names
-    more than one zone." A surface is one occurrence of text, and §5.6 ties
-    it to its span by ``utterance[start:end] == surface``, so the
-    ``(span, surface)`` pair is the key. Two entries with the same surface at
-    different spans are legal: the same abbreviation at two positions is two
-    occurrences. Two entries with different surfaces at the same span are
-    legal too: entries are computed over every candidate utterance and share
-    one map, so two candidates can read two different zone names at the same
-    offsets.
-
-    Args:
-        typed_slots: the ``data.typed_slots`` map to validate.
-
-    Raises:
-        MalformedTypedSlots: the map violates any of the above.
+    - Each key is a registered type (:data:`~ovos_spec_tools.expansion.REGISTERED_TYPES`).
+    - The list of a type is not empty. A map with no types is valid.
+    - Each entry has exactly ``span`` (``[start, end]`` integers with
+      ``start <= end``), ``surface`` (a string) and ``value`` (the normalized
+      form of its type).
+    - Two ``timezone`` entries do not share both ``span`` and ``surface``.
     """
     for slot_type, entries in typed_slots.items():
         if slot_type not in REGISTERED_TYPES:
@@ -743,24 +496,9 @@ def validate_typed_slots(typed_slots: Dict[str, List[Dict[str, Any]]]) -> None:
 def drop_unregistered_typed_slots(
         typed_slots: Dict[str, List[Dict[str, Any]]]
         ) -> Dict[str, List[Dict[str, Any]]]:
-    """Drop every unregistered key, and every type with no entries, from a
-    ``data.typed_slots`` map.
+    """A new map with the registered types of ``typed_slots`` that have at least one entry (OVOS-INTENT-1 §5.6).
 
-    OVOS-INTENT-1 §5.6 registers a closed set of types
-    (:data:`~ovos_spec_tools.expansion.REGISTERED_TYPES`); an orchestrator that
-    receives a map with an unregistered key drops it rather than passing it on,
-    exactly as an unregistered ``{type:name}`` prefix degrades to an untyped
-    slot (§3.4, §3.6). Per the §5.6 amendment ("no empty typed slots allowed,
-    either extraction succeeds or no slot") a type with an empty list carries
-    no information either, so it is dropped alongside unregistered keys.
-    Registered entries with at least one entry are returned unchanged.
-
-    Args:
-        typed_slots: the ``data.typed_slots`` map to filter.
-
-    Returns:
-        A new map containing only the registered-type keys of ``typed_slots``
-        that have at least one entry.
+    The dropped keys are logged.
     """
     kept = {slot_type: entries for slot_type, entries in typed_slots.items()
             if slot_type in REGISTERED_TYPES and entries}
