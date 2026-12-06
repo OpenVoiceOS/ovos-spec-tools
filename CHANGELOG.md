@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.18.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.18.2a1) (2026-12-06)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.18.1a1...1.18.2a1)
+
+**Merged pull requests:**
+
+- fix: mirror guard is safe under concurrent calls [\#215](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/215) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.18.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.18.1a1) (2026-12-05)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.18.0a2...1.18.1a1)
@@ -380,10 +388,6 @@
 ## [1.7.0a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.7.0a2) (2026-08-14)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.7.0a1...1.7.0a2)
-
-**Merged pull requests:**
-
-- chore: comments for humans in intent\_topics.py [\#104](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/104) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.7.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.7.0a1) (2026-08-13)
 
