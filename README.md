@@ -1,53 +1,60 @@
-# ovos-intent-primitives
+# ovos-spec-tools
+<!-- agent-hint
+covers: what ovos-spec-tools is, how to install it, and where each topic is documented
+source: pyproject.toml, ovos_spec_tools/__init__.py
+generated: no
+verify: python3 docs/check_page.py README.md
+see: docs/index.md
+-->
 
-Reference implementation of the OVOS intent specifications — the low-level,
-dependency-light primitives that the [formal
-specifications](https://github.com/OpenVoiceOS/formal-specifications) describe.
-
-OVOS components reimplement template expansion and resource loading in several
-places, and the copies drift. This package is the single conformant
-implementation those components — and any third-party tool — can depend on.
-
-## Status
-
-| Primitive | Spec | State |
-|-----------|------|-------|
-| Sentence template expander | OVOS-INTENT-1 v2 | available |
-| Locale resource loader | OVOS-INTENT-2 | planned |
-| Dialog renderer | OVOS-INTENT-2 §4.2 | planned |
-
-## The expander
-
-`expand()` turns a sentence template into its **sample set** — the finite set
-of sentences it denotes (OVOS-INTENT-1 §4). It resolves `(a|b)` alternatives,
-`[x]` optionals, and `<name>` inline vocabulary references; named `{name}`
-slots are opaque and carried through unchanged.
-
-```python
-from ovos_intent_primitives import expand
-
-expand("(turn|switch) [the] (light|fan)")
-# ['turn the light', 'turn the fan', 'turn light', 'turn fan',
-#  'switch the light', 'switch the fan', 'switch light', 'switch fan']
-
-expand("<greeting> {name}", {"greeting": ["hello", "hi"]})
-# ['hello {name}', 'hi {name}']
-```
-
-A template that violates OVOS-INTENT-1 §3.6 — unbalanced metacharacters, a
-single-branch group, an empty sample, a slot-only template, adjacent slots, a
-repeated slot name, or an undefined or cyclic vocabulary reference — raises
-`MalformedTemplate`.
-
-Input is assumed already ASR-normalized (OVOS-INTENT-1 §2): lowercase,
-single-spaced, alphanumeric. This package expands; it does not normalize.
+`ovos-spec-tools` is the reference implementation of the [OVOS specifications](https://github.com/OpenVoiceOS/architecture). It expands sentence templates, loads `locale/` folders, renders dialogs and prompts, matches language tags, gives the bus message envelope, and lints locale folders. OVOS components and other tools use it, so that each one does not have its own copy.
 
 ## Install
 
 ```bash
-pip install ovos-intent-primitives
+uv pip install --prerelease=allow ovos-spec-tools
 ```
+
+The `langcodes` extra adds the full CLDR language distance. Python 3.11 or later.
+
+## Quickstart
+
+```python
+from ovos_spec_tools import expand, closest_lang, Message
+
+print(expand("(turn|switch) [the] light"))
+print(closest_lang("en-AU", ["pt-BR", "en-US"]))
+reply = Message("ovos.intent.list", {}, {"source": "skill.id"}).response({"intents": ["..."]})
+print(reply.serialize())
+```
+
+```text
+['turn the light', 'switch the light', 'turn light', 'switch light']
+en-US
+{"type": "ovos.intent.list.response", "data": {"intents": ["..."]}, "context": {"source": "skill.id", "destination": "skill.id"}}
+```
+
+To check a locale folder: `ovos-spec-lint my-skill/locale`.
+
+## Documentation
+
+| Page | What you get there |
+| :--- | :--- |
+| [docs/index.md](docs/index.md) | The reading order of all pages |
+| [docs/templates.md](docs/templates.md) | The sentence template grammar |
+| [docs/locale-resources.md](docs/locale-resources.md) | How to load a `locale/` folder |
+| [docs/language-matching.md](docs/language-matching.md) | How language tags are standardized and matched |
+| [docs/message.md](docs/message.md) | The bus message envelope |
+| [docs/api-reference.md](docs/api-reference.md) | Each public name |
+
+Example scripts are in [examples/](examples/README.md).
+
+## Credits
+
+Developed by [TigreGótico](https://tigregotico.pt) for [OpenVoiceOS](https://openvoiceos.org). Funded through the [NGI0 Commons Fund](https://nlnet.nl/commonsfund), a fund of [NLnet](https://nlnet.nl) with financial support from the European Commission's [Next Generation Internet](https://ngi.eu) programme, under grant agreement No [101135429](https://cordis.europa.eu/project/id/101135429).
+
+[![NGI0 Commons Fund](./ngi.png)](https://nlnet.nl/project/OpenVoiceOS)
 
 ## License
 
-Apache 2.0
+Apache 2.0. See [LICENSE.md](LICENSE.md).
