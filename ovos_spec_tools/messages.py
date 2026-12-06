@@ -15,6 +15,7 @@ A topic that is assembled at runtime (OVOS-MSG-1 §2.1.1), such as
 """
 import json as _json
 import re as _re
+import threading
 import time
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -490,6 +491,7 @@ class NamespaceTranslator:
         """
         seen: Dict[str, Tuple[str, float]] = {}
         window = self.window
+        lock = threading.Lock()
 
         def is_mirror(message: object) -> bool:
             try:
@@ -501,13 +503,14 @@ class NamespaceTranslator:
             except Exception:
                 return False
             now = (clock or time.monotonic)()
-            for key in [k for k, (_, ts) in seen.items() if now - ts >= window]:
-                seen.pop(key, None)
-            prev = seen.get(fingerprint)
-            if prev is not None and prev[0] != mtype \
-                    and mirror_counterpart(prev[0]) == mtype:
-                return True
-            seen[fingerprint] = (mtype, now)
-            return False
+            with lock:
+                for key in [k for k, (_, ts) in seen.items() if now - ts >= window]:
+                    del seen[key]
+                prev = seen.get(fingerprint)
+                if prev is not None and prev[0] != mtype \
+                        and mirror_counterpart(prev[0]) == mtype:
+                    return True
+                seen[fingerprint] = (mtype, now)
+                return False
 
         return is_mirror
