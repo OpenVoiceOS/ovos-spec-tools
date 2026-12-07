@@ -10,6 +10,7 @@ import unittest
 from ovos_spec_tools import (
     DEFAULT_CONVERSE_HANDLERS_CAP, DEFAULT_SESSION_ID, MalformedSession,
     SESSION1_OWNED_FIELDS, SESSION1_REGISTERED_FIELDS, Session)
+from ovos_spec_tools.session import parse_session_payload
 
 
 # --- §2 wire shape ---------------------------------------------------------
@@ -978,3 +979,43 @@ class TestPropagateKeepsClass(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --- §5 finite, UTF-8, parsable payloads -----------------------------------
+
+class TestUnparsablePayload(unittest.TestCase):
+    def test_non_finite_number_is_malformed(self):
+        for constant in ("NaN", "Infinity", "-Infinity", "1e999"):
+            for text in ('{"x":%s}', '{"intent_context":{"k":[%s]}}'):
+                text = text % constant
+                for payload in (text, text.encode()):
+                    with self.subTest(payload=payload):
+                        with self.assertRaises(MalformedSession):
+                            Session.deserialize(payload)
+
+    def test_constant_named_string_round_trips(self):
+        wire = '{"session_id":"s","Infinity":"NaN"}'
+        for payload in (wire, wire.encode()):
+            self.assertEqual(parse_session_payload(payload),
+                             {"session_id": "s", "Infinity": "NaN"})
+            self.assertEqual(Session.deserialize(payload).session_id, "s")
+
+    def test_large_finite_number_is_kept(self):
+        d = parse_session_payload(
+            '{"session_id":"s","big":12345678901234567890,"f":1e308,"g":-1e308}')
+        self.assertEqual(d["big"], 12345678901234567890)
+        self.assertEqual((d["f"], d["g"]), (1e308, -1e308))
+
+    def test_bytes_that_are_not_utf8_are_malformed(self):
+        with self.assertRaises(MalformedSession):
+            Session.deserialize(b"\xff\xfe")
+
+    def test_deep_nesting_is_malformed_and_recoverable(self):
+        n = 100000
+        for deep in ("[" * n + "]" * n, '{"a":' * n + "1" + "}" * n):
+            with self.subTest(deep=deep[:6]):
+                with self.assertRaises(MalformedSession):
+                    Session.deserialize(deep)
+                with self.assertRaises(MalformedSession):
+                    Session.deserialize(deep.encode())
+        self.assertEqual(Session.deserialize('{"session_id":"s"}').session_id, "s")

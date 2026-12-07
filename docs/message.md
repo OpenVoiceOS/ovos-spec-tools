@@ -152,7 +152,10 @@ The §2.1 syntax is non-empty segments of ASCII letters, digits, `_` and
 `Message("")` works as a placeholder for `forward`.
 
 `deserialize` accepts `str` and `bytes`, and an already-parsed `dict`
-skips the JSON step.
+skips the JSON step. Text and bytes must be finite UTF-8 JSON: `NaN`,
+`Infinity`, `-Infinity`, a number that overflows to infinity, bytes that
+are not UTF-8 and a frame nested too deeply for the parser raise
+`MalformedMessage` (§6). A parsed `dict` is not checked for numbers.
 
 ## A note on correlation
 

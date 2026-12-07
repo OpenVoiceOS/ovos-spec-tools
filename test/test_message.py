@@ -631,3 +631,58 @@ class TestTypeSyntax:
         assert Message("").msg_type == ""
         assert Message("").forward("a.b").serialize() == \
             json.dumps({"type": "a.b", "data": {}, "context": {}})
+
+
+# --- §6 finite, UTF-8, parsable payloads ------------------------------------
+
+_NON_FINITE_FRAMES = [
+    '{"type":"a.b","data":{"x":%s}}',
+    '{"type":"a.b","context":{"x":%s}}',
+    '{"type":"a.b","data":{"x":[1,{"y":%s}]}}',
+]
+_NON_FINITE = ["NaN", "Infinity", "-Infinity", "1e999", "-1e999"]
+
+
+class TestUnparsablePayload:
+    @pytest.mark.parametrize("constant", _NON_FINITE)
+    @pytest.mark.parametrize("frame", _NON_FINITE_FRAMES)
+    def test_non_finite_number_is_malformed(self, frame, constant):
+        text = frame % constant
+        with pytest.raises(MalformedMessage):
+            Message.deserialize(text)
+        with pytest.raises(MalformedMessage):
+            Message.deserialize(text.encode())
+
+    def test_string_value_and_key_named_like_a_constant_round_trip(self):
+        wire = '{"type":"a.b","data":{"Infinity":"NaN"}}'
+        for payload in (wire, wire.encode()):
+            m = Message.deserialize(payload)
+            assert m.data == {"Infinity": "NaN"}
+            assert Message.deserialize(m.serialize()).data == {"Infinity": "NaN"}
+
+    @pytest.mark.parametrize("text, value", [
+        ("1e308", 1e308), ("-1e308", -1e308),
+        ("12345678901234567890", 12345678901234567890), ("1.5", 1.5)])
+    def test_large_finite_number_is_kept(self, text, value):
+        m = Message.deserialize('{"type":"a.b","data":{"x":%s}}' % text)
+        assert m.data["x"] == value
+        assert type(m.data["x"]) is type(value)
+
+    def test_bytes_that_are_not_utf8_are_malformed(self):
+        with pytest.raises(MalformedMessage):
+            Message.deserialize(b"\xff\xfe")
+
+    def test_utf8_bytes_are_decoded(self):
+        wire = '{"type":"a.b","data":{"x":"é"}}'.encode("utf-8")
+        assert Message.deserialize(wire).data == {"x": "é"}
+        assert Message.deserialize(bytearray(wire)).data == {"x": "é"}
+
+    @pytest.mark.parametrize("open_, close", [("[", "]"), ('{"a":', "}")])
+    def test_deep_nesting_is_malformed_and_recoverable(self, open_, close):
+        n = 100000
+        deep = '{"type":"a.b","data":{"x":%s1%s}}' % (open_ * n, close * n)
+        with pytest.raises(MalformedMessage):
+            Message.deserialize(deep)
+        with pytest.raises(MalformedMessage):
+            Message.deserialize(deep.encode())
+        assert Message.deserialize('{"type":"a.b"}').msg_type == "a.b"

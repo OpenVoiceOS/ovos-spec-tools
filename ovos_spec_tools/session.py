@@ -26,7 +26,7 @@ from copy import deepcopy
 from threading import RLock
 from typing import Any, Dict, List, Optional, Union
 
-from ovos_spec_tools.message import DEFAULT_SESSION_ID, _freeze
+from ovos_spec_tools.message import DEFAULT_SESSION_ID, _freeze, _loads_finite
 
 __all__ = [
     "Session",
@@ -165,17 +165,16 @@ def parse_session_payload(
 ) -> Dict[str, Any]:
     """The dict that a §5 carrier encodes.
 
+    Text and bytes must be finite JSON: ``NaN``, ``Infinity``, ``-Infinity``,
+    a number that overflows to infinity and bytes that are not UTF-8 are
+    rejected. A parsed dict is not checked for numbers.
+
     Raises MalformedSession for JSON that does not parse and for a root that
     is not an object.
     """
-    if isinstance(payload, (bytes, bytearray)):
-        payload = payload.decode("utf-8")
-    if isinstance(payload, str):
-        try:
-            payload = json.loads(payload)
-        except json.JSONDecodeError as exc:
-            raise MalformedSession(
-                f"session payload is not valid JSON: {exc}") from exc
+    if isinstance(payload, (str, bytes, bytearray)):
+        payload = _loads_finite(payload, MalformedSession,
+                                "session payload", "§5")
     if not isinstance(payload, dict):
         raise MalformedSession(
             "session must be a JSON object (§2 / §5)")
