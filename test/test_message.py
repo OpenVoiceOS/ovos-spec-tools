@@ -673,6 +673,13 @@ class TestIsValidType:
         assert str(ser.value) == expected
         assert str(des.value) == expected
 
+    @pytest.mark.parametrize("value", [None, 5, ["a"]])
+    def test_serialize_refuses_a_type_that_is_not_a_string(self, value):
+        message = Message("a.b")
+        message.msg_type = value
+        with pytest.raises(MalformedMessage):
+            message.serialize()
+
     def test_every_registered_topic_is_valid(self):
         topics = list(MIGRATION_MAP) + [v.value for v in MIGRATION_MAP.values()] \
             + [m.value for m in SpecMessage]
