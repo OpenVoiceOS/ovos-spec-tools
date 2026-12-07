@@ -55,6 +55,7 @@ from ovos_spec_tools.message import (
     DEFAULT_SESSION_ID,
     MalformedMessage,
     Message,
+    is_valid_type,
 )
 from ovos_spec_tools.language import (
     DEFAULT_MAX_LANGUAGE_DISTANCE,
@@ -143,6 +144,7 @@ __all__ = [
     "Message",
     "MalformedMessage",
     "DEFAULT_SESSION_ID",
+    "is_valid_type",
     "Session",
     "MalformedSession",
     "SESSION1_OWNED_FIELDS",

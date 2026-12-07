@@ -15,11 +15,17 @@ from typing import Any, Dict, List, Optional, Union
 
 _log = logging.getLogger(__name__)
 
-__all__ = ["Message", "MalformedMessage", "DEFAULT_SESSION_ID"]
+__all__ = ["Message", "MalformedMessage", "DEFAULT_SESSION_ID", "is_valid_type"]
 
 #: OVOS-MSG-1 §2.1 ``type`` syntax: non-empty segments of ASCII letters,
 #: digits, ``_`` and ``-``, joined by single ``.`` or ``:``. Lowercase is only RECOMMENDED.
 _TYPE_SYNTAX_RE = re.compile(r"[A-Za-z0-9_-]+(?:[.:][A-Za-z0-9_-]+)*")
+
+
+def is_valid_type(msg_type: Any) -> bool:
+    """True when ``msg_type`` is a string that matches the OVOS-MSG-1 §2.1 ``type`` syntax."""
+    return isinstance(msg_type, str) and _TYPE_SYNTAX_RE.fullmatch(msg_type) is not None
+
 
 #: OVOS-MSG-1 §3 routing key: one identifier, a list of them (``destination``
 #: only), or ``None`` for a broadcast (§3.3).
@@ -177,7 +183,7 @@ class Message:
                 producer rule), an empty ``type`` included.
             ValueError: ``data`` or ``context`` holds a non-finite number (§6).
         """
-        if not _TYPE_SYNTAX_RE.fullmatch(self.msg_type):
+        if not is_valid_type(self.msg_type):
             raise MalformedMessage(
                 f"'type' {self.msg_type!r} violates OVOS-MSG-1 §2.1 syntax: "
                 "non-empty segments of ASCII letters, digits, '_' and '-', "
@@ -212,8 +218,7 @@ class Message:
                 "Message payload must be a JSON object (§2)")
         if "type" not in obj:
             raise MalformedMessage("missing required key 'type' (§2)")
-        if not isinstance(obj["type"], str) \
-                or not _TYPE_SYNTAX_RE.fullmatch(obj["type"]):
+        if not is_valid_type(obj["type"]):
             raise MalformedMessage(
                 f"'type' {obj['type']!r} violates OVOS-MSG-1 §2.1 syntax: "
                 "non-empty segments of ASCII letters, digits, '_' and '-', "

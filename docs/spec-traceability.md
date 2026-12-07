@@ -40,6 +40,7 @@ the prose.
 | `Message.deserialize` | OVOS-MSG-1 | §6, §7 |
 | `Message.as_dict` | OVOS-MSG-1 | §2, §6 |
 | `MalformedMessage` | OVOS-MSG-1 | §2, §6, §7 (consumer "MUST reject") |
+| `is_valid_type` | OVOS-MSG-1 | §2.1, §7 (producer rule) |
 | `DEFAULT_SESSION_ID` | OVOS-MSG-1 | §4.1 (reserved `"default"`) |
 | `RoutingValue` (type alias) | OVOS-MSG-1 | §3 / §3.3 (routing key shape) |
 
