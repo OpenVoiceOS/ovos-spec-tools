@@ -151,6 +151,19 @@ The §2.1 syntax is non-empty segments of ASCII letters, digits, `_` and
 `-`, joined by single `.` or `:`. The constructor does not check it, so
 `Message("")` works as a placeholder for `forward`.
 
+`is_valid_type(value)` applies the same rule and returns a `bool`. A
+producer that builds a topic from a value it does not control calls it
+before it emits:
+
+```python
+from ovos_spec_tools import is_valid_type
+
+is_valid_type("skill-id.author:IntentName")  # True
+is_valid_type("a..b")                        # False
+is_valid_type("a.b\n")                       # False
+is_valid_type(None)                          # False
+```
+
 `deserialize` accepts `str` and `bytes`, and an already-parsed `dict`
 skips the JSON step. Text and bytes must be finite UTF-8 JSON: `NaN`,
 `Infinity`, `-Infinity`, a number that overflows to infinity, bytes that

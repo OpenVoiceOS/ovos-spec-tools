@@ -17,6 +17,7 @@ from ovos_spec_tools import (
     SpecMessage,
 )
 import ovos_spec_tools.message as message_module
+from ovos_spec_tools import is_valid_type
 from ovos_spec_tools.message import _TYPE_SYNTAX_RE
 from ovos_spec_tools.session import MalformedSession, parse_session_payload
 
@@ -633,6 +634,57 @@ class TestTypeSyntax:
         assert Message("").msg_type == ""
         assert Message("").forward("a.b").serialize() == \
             json.dumps({"type": "a.b", "data": {}, "context": {}})
+
+
+class TestIsValidType:
+    VALID = ["a", "a.b", "skill-id.author:IntentName", "recognizer_loop:utterance",
+             "ovos.utterance.handle", "A_b-1.c:d"]
+    INVALID = ["", "a..b", "a.", ".a", "a::b", "a.:b", ":a", "a b", "a/b",
+               "é.b", "a\n", "a.b\n", None, 5, b"a.b", ["a"]]
+
+    @pytest.mark.parametrize("t", VALID)
+    def test_valid(self, t):
+        assert is_valid_type(t) is True
+
+    @pytest.mark.parametrize("t", INVALID)
+    def test_invalid(self, t):
+        assert is_valid_type(t) is False
+
+    @pytest.mark.parametrize("t", [t for t in VALID + INVALID if isinstance(t, str)])
+    def test_agrees_with_serialize_and_deserialize(self, t):
+        def raises(fn):
+            try:
+                fn()
+            except MalformedMessage:
+                return True
+            return False
+        assert is_valid_type(t) is (not raises(Message(t).serialize))
+        assert is_valid_type(t) is (not raises(
+            lambda: Message.deserialize(json.dumps({"type": t}))))
+
+    def test_error_messages_unchanged(self):
+        expected = ("'type' 'a..b' violates OVOS-MSG-1 §2.1 syntax: "
+                    "non-empty segments of ASCII letters, digits, '_' and '-', "
+                    "joined by single '.' or ':'")
+        with pytest.raises(MalformedMessage) as ser:
+            Message("a..b").serialize()
+        with pytest.raises(MalformedMessage) as des:
+            Message.deserialize({"type": "a..b"})
+        assert str(ser.value) == expected
+        assert str(des.value) == expected
+
+    @pytest.mark.parametrize("value", [None, 5, ["a"]])
+    def test_serialize_refuses_a_type_that_is_not_a_string(self, value):
+        message = Message("a.b")
+        message.msg_type = value
+        with pytest.raises(MalformedMessage):
+            message.serialize()
+
+    def test_every_registered_topic_is_valid(self):
+        topics = list(MIGRATION_MAP) + [v.value for v in MIGRATION_MAP.values()] \
+            + [m.value for m in SpecMessage]
+        assert len(topics) > 100
+        assert [t for t in topics if not is_valid_type(t)] == []
 
 
 # --- §6 finite, UTF-8, parsable payloads ------------------------------------

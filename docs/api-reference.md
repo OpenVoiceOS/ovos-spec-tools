@@ -189,6 +189,12 @@ of their own subclass.
 `ValueError` subclass raised by the constructor and `deserialize` when a
 payload violates OVOS-MSG-1 §2 / §6 / §7.
 
+### `is_valid_type(msg_type) -> bool`
+
+`True` when `msg_type` is a string that matches the OVOS-MSG-1 §2.1
+`type` syntax. `Message.serialize` and `Message.deserialize` use the same
+check. Any other value, including a non-string, gives `False`.
+
 ### `DEFAULT_SESSION_ID`
 
 The reserved `"default"` value (OVOS-MSG-1 §4.1): *the Message
