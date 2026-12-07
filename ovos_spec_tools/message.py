@@ -16,8 +16,9 @@ _log = logging.getLogger(__name__)
 
 __all__ = ["Message", "MalformedMessage", "DEFAULT_SESSION_ID"]
 
-#: OVOS-MSG-1 §2.1 ``type`` syntax. Lowercase is only RECOMMENDED.
-_TYPE_SYNTAX_RE = re.compile(r"[A-Za-z0-9.:_-]+")
+#: OVOS-MSG-1 §2.1 ``type`` syntax: non-empty segments of ASCII letters,
+#: digits, ``_`` and ``-``, joined by single ``.`` or ``:``. Lowercase is only RECOMMENDED.
+_TYPE_SYNTAX_RE = re.compile(r"[A-Za-z0-9_-]+(?:[.:][A-Za-z0-9_-]+)*")
 
 #: OVOS-MSG-1 §3 routing key: one identifier, a list of them (``destination``
 #: only), or ``None`` for a broadcast (§3.3).
@@ -143,20 +144,15 @@ class Message:
         """The Message as one JSON object string (OVOS-MSG-1 §6).
 
         Raises:
-            MalformedMessage: ``msg_type`` is empty or breaks the §2.1 syntax
-                (§7 producer rule).
+            MalformedMessage: ``msg_type`` breaks the §2.1 syntax (§7
+                producer rule), an empty ``type`` included.
             ValueError: ``data`` or ``context`` holds a non-finite number (§6).
         """
-        if not self.msg_type:
-            raise MalformedMessage(
-                "cannot serialize a Message with an empty 'type' — §2.1/§7 "
-                "require a producer to emit a non-empty topic; derive a real "
-                "topic via forward()/reply() before serializing")
         if not _TYPE_SYNTAX_RE.fullmatch(self.msg_type):
             raise MalformedMessage(
-                f"'type' {self.msg_type!r} violates OVOS-MSG-1 §2.1 syntax — a "
-                "topic may contain only ASCII letters, digits, '.', ':', '_', "
-                "'-' and no whitespace")
+                f"'type' {self.msg_type!r} violates OVOS-MSG-1 §2.1 syntax: "
+                "non-empty segments of ASCII letters, digits, '_' and '-', "
+                "joined by single '.' or ':'")
         return json.dumps(
             {"type": self.msg_type,
              "data": self._to_jsonable(self.data),
@@ -170,7 +166,7 @@ class Message:
         """Build a ``cls`` from JSON text, UTF-8 bytes or a parsed dict (OVOS-MSG-1 §6).
 
         Raises MalformedMessage for invalid JSON, a root that is not an object,
-        a missing ``type``, or a ``data`` / ``context`` that is not an object
+        a missing ``type``, a ``type`` that breaks the §2.1 syntax, or a ``data`` / ``context`` that is not an object
         (§7). An absent or null ``data`` / ``context`` is ``{}``. Unknown
         top-level keys are ignored (§2).
         """
@@ -189,6 +185,12 @@ class Message:
                 "Message payload must be a JSON object (§2)")
         if "type" not in obj:
             raise MalformedMessage("missing required key 'type' (§2)")
+        if not isinstance(obj["type"], str) \
+                or not _TYPE_SYNTAX_RE.fullmatch(obj["type"]):
+            raise MalformedMessage(
+                f"'type' {obj['type']!r} violates OVOS-MSG-1 §2.1 syntax: "
+                "non-empty segments of ASCII letters, digits, '_' and '-', "
+                "joined by single '.' or ':'")
         for key in ("data", "context"):
             if key in obj and obj[key] is not None \
                     and not isinstance(obj[key], dict):
