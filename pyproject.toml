@@ -24,8 +24,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# `langcodes` gives the full CLDR language distance; without it, a coarse
-# language, script and region comparison ranks the fallback.
+# Installs nothing: `linguatag[langcodes]` is empty, and `linguatag` measures
+# the full language distance without it. The extra exists so that a pin on
+# `ovos-spec-tools[langcodes]` still resolves.
 langcodes = [
     "linguatag[langcodes]>=6.0.0a1",
 ]

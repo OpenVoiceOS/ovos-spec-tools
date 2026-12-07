@@ -43,9 +43,9 @@ standardize_lang("en_us")    # 'en-US'
 standardize_lang("PT")       # 'pt'
 ```
 
-It uses `langcodes` when installed and a simple normalization otherwise. One
-deliberate exception: `tl` and `tgl` (Tagalog) are kept as `tl`, `langcodes`
-would fold them into the `fil` macrolanguage, which OVOS keeps distinct.
+`linguatag` does the normalization with its own CLDR tables. One deliberate
+exception: `tl` and `tgl` (Tagalog) are kept as `tl`. The CLDR rules would fold
+them into the `fil` macrolanguage, which OVOS keeps distinct.
 
 ## `lang_distance(a, b)`
 
@@ -81,25 +81,15 @@ is Modern Standard Arabic, so its region is `001`, the world.
 
 ### A voice id is measured as its tag
 
-A tag that `langcodes` cannot parse is measured as its longest parseable
+A tag that `linguatag` cannot parse is measured as its longest parseable
 prefix. The voice id `zh-HK-HiuMaanNeural` is measured as `zh-HK`, and
 `en_GB-alan-low` as `en-GB`.
 
-### Without `langcodes`
+### No extra is needed
 
-`langcodes` is optional. Without it, `lang_distance` falls back to a coarse
-measure: a shared primary subtag is near, a different language is far, and the
-generic region-less form counts as nearer than a sibling region. A bare tag
-with a default region is measured as that region, so only a language with no
-default region keeps a generic form.
-
-It is enough to keep a request for `en-AU` resolving against `en`, `en-GB`,
-`en-US`, just without `langcodes`' finer regional ranking. Install the
-`langcodes` extra for that:
-
-```bash
-pip install ovos-spec-tools[langcodes]
-```
+`linguatag` has no dependencies, and it measures the full CLDR distance on its
+own. The `langcodes` extra of `ovos-spec-tools` installs nothing. It exists so
+that a pin on `ovos-spec-tools[langcodes]` still resolves.
 
 ## `closest_lang(target, available, max_distance=10)`
 
