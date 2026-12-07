@@ -11,9 +11,12 @@ import pytest
 
 from ovos_spec_tools import (
     DEFAULT_SESSION_ID,
+    MIGRATION_MAP,
     MalformedMessage,
     Message,
+    SpecMessage,
 )
+from ovos_spec_tools.message import _TYPE_SYNTAX_RE
 
 
 # --- §2 envelope ------------------------------------------------------------
@@ -575,3 +578,56 @@ class TestHashable:
         h1 = hash(m)
         m.data["x"] = 2
         assert hash(m) != h1
+
+
+# --- §2.1 type syntax on the wire --------------------------------------------
+
+BAD_TYPES = ["", "a b", "a\tb", "a/b", "é.b", "a..b", "a.", ".a", "a::b",
+             "a.:b", "a:.b", ":a", "a:"]
+GOOD_TYPES = ["a", "a.b", "skill-id.author:IntentName", "recognizer_loop:utterance",
+              "speak:b64_audio.response", "ovos.utterance.handle", "A_b-1.c"]
+
+
+class TestTypeSyntax:
+    @pytest.mark.parametrize("t", BAD_TYPES)
+    def test_serialize_rejects(self, t):
+        with pytest.raises(MalformedMessage, match="§2.1"):
+            Message(t).serialize()
+
+    @pytest.mark.parametrize("t", BAD_TYPES)
+    def test_deserialize_rejects_json(self, t):
+        with pytest.raises(MalformedMessage, match="§2.1"):
+            Message.deserialize(json.dumps({"type": t}))
+
+    @pytest.mark.parametrize("t", BAD_TYPES)
+    def test_deserialize_rejects_dict(self, t):
+        with pytest.raises(MalformedMessage, match="§2.1"):
+            Message.deserialize({"type": t})
+
+    @pytest.mark.parametrize("t", [5, None, [], {}])
+    def test_deserialize_rejects_non_string(self, t):
+        with pytest.raises(MalformedMessage, match="§2.1"):
+            Message.deserialize({"type": t})
+        with pytest.raises(MalformedMessage, match="§2.1"):
+            Message.deserialize(json.dumps({"type": t}))
+
+    def test_deserialize_missing_type_keeps_its_error(self):
+        with pytest.raises(MalformedMessage, match="missing required key"):
+            Message.deserialize({"data": {}})
+
+    @pytest.mark.parametrize("t", GOOD_TYPES)
+    def test_round_trip(self, t):
+        assert Message.deserialize(Message(t).serialize()).msg_type == t
+        assert Message.deserialize({"type": t}).msg_type == t
+
+    def test_every_registered_topic_matches(self):
+        topics = list(MIGRATION_MAP) + [v.value for v in MIGRATION_MAP.values()] \
+            + [m.value for m in SpecMessage]
+        assert len(topics) > 100
+        bad = [t for t in topics if not _TYPE_SYNTAX_RE.fullmatch(t)]
+        assert bad == [], f"{len(bad)} of {len(topics)} topics break §2.1"
+
+    def test_constructor_and_derivations_accept_placeholder(self):
+        assert Message("").msg_type == ""
+        assert Message("").forward("a.b").serialize() == \
+            json.dumps({"type": "a.b", "data": {}, "context": {}})

@@ -143,7 +143,11 @@ m.as_dict   # {'type': 'ovos.test', 'data': {...}, 'context': {...}}
 
 `deserialize` rejects malformed payloads as `MalformedMessage`:
 unparsable JSON, non-object root, unknown top-level keys, missing
-`type`, wrong value types. Both `str` and `bytes` are accepted, and an
+`type`, a `type` that is not a string or breaks the OVOS-MSG-1 §2.1
+syntax, wrong value types. `serialize` rejects the same `type` values.
+The §2.1 syntax is non-empty segments of ASCII letters, digits, `_` and
+`-`, joined by single `.` or `:`. The constructor does not check it, so
+`Message("")` works as a placeholder for `forward`. Both `str` and `bytes` are accepted, and an
 already-parsed `dict` short-circuits the JSON step.
 
 ## A note on correlation
