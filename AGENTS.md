@@ -24,7 +24,7 @@ uv pip install --prerelease=allow -e ".[test]"
 .venv/bin/pytest test
 ```
 
-CI (`build-tests.yml`) runs `test` on Python 3.11 to 3.14 with the `test` extra.
+CI (`build-tests.yml`) runs `test` on Python 3.10 to 3.14 with the `test` extra.
 
 ## Rules
 
