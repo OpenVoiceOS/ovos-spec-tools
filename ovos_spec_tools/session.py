@@ -518,14 +518,17 @@ class Session:
         handlers = self._promote_handler(self.converse_handlers, skill_id, activated_at)
         if cap and cap > 0 and len(handlers) > cap:
             holder = self._response_holder()
-            excess = len(handlers) - cap
+            # another thread can change the live list: evict on a copy
+            kept = list(handlers)
+            excess = len(kept) - cap
             # from the tail, and never the holder of the response window (§2.1)
-            for i in range(len(handlers) - 1, -1, -1):
+            for i in range(len(kept) - 1, -1, -1):
                 if not excess:
                     break
-                if holder is None or handlers[i].get("skill_id") != holder:
-                    del handlers[i]
+                if holder is None or kept[i].get("skill_id") != holder:
+                    del kept[i]
                     excess -= 1
+            handlers[:] = kept
 
     def remove_converse_handler(self, skill_id: str):
         """Remove ``skill_id`` from ``converse_handlers``."""

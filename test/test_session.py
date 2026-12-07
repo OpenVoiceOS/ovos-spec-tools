@@ -500,6 +500,49 @@ class TestConverseHandlers(unittest.TestCase):
         s.prune_converse_handlers(ttl=60, now=1000.0)
         self.assertEqual([h["skill_id"] for h in s.converse_handlers], ["fresh"])
 
+    def test_cap_does_not_index_the_live_list(self):
+        # another thread can shrink converse_handlers during the eviction;
+        # this list shrinks each time an index is read
+        class Shrinking(list):
+            def __getitem__(self, index):
+                if isinstance(index, int) and len(self) > 1:
+                    list.pop(self)
+                return list.__getitem__(self, index)
+
+        s = Session()
+        s.converse_handlers = Shrinking(
+            {"skill_id": f"s{i}", "activated_at": float(i)} for i in range(4))
+        s.set_response_mode("s0", expires_at=time.time() + 60)
+        s.add_converse_handler("new", activated_at=99.0, cap=3)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers],
+                         ["new", "s0", "s1"])
+
+    def test_a_window_that_ends_now_gives_no_exemption(self):
+        # §4.1 — the window is open only while expires_at is in the future.
+        s = Session()
+        s.add_converse_handler("holder", activated_at=10.0)
+        s.set_response_mode("holder", expires_at=1000.0)
+        s.prune_converse_handlers(ttl=60, now=1000.0)
+        self.assertEqual(s.converse_handlers, [])
+
+    def test_an_expires_at_that_is_not_a_number_gives_no_exemption(self):
+        # the value comes from the wire: no raise, and no open window, so
+        # the named skill (the oldest entry) is evicted like the others
+        for bad in ("soon", None, [2000.0], {"at": 2000.0}):
+            with self.subTest(expires_at=bad):
+                wire = {"session_id": "s",
+                        "response_mode": {"skill_id": "s2", "expires_at": bad},
+                        "converse_handlers": [
+                            {"skill_id": f"s{i}", "activated_at": float(2 - i)}
+                            for i in range(3)]}
+                s = Session.deserialize(wire)
+                s.add_converse_handler("new", activated_at=99.0, cap=3)
+                self.assertEqual([h["skill_id"] for h in s.converse_handlers],
+                                 ["new", "s0", "s1"])
+                s = Session.deserialize(wire)
+                s.prune_converse_handlers(ttl=1, now=1000.0)
+                self.assertEqual(s.converse_handlers, [])
+
     def test_not_capped_on_construction(self):
         # §2.1 — a constructed session with an over-cap converse_handlers
         # list is NOT auto-truncated on load; the cap applies only at the
