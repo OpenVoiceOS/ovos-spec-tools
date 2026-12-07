@@ -509,6 +509,11 @@ class TestConverseHandlers(unittest.TestCase):
                     list.pop(self)
                 return list.__getitem__(self, index)
 
+            def __delitem__(self, index):
+                if isinstance(index, int) and len(self) > 1:
+                    list.pop(self)
+                list.__delitem__(self, index)
+
         s = Session()
         s.converse_handlers = Shrinking(
             {"skill_id": f"s{i}", "activated_at": float(i)} for i in range(4))
@@ -516,6 +521,14 @@ class TestConverseHandlers(unittest.TestCase):
         s.add_converse_handler("new", activated_at=99.0, cap=3)
         self.assertEqual([h["skill_id"] for h in s.converse_handlers],
                          ["new", "s0", "s1"])
+
+    def test_an_integer_expires_at_opens_the_window(self):
+        # §2.2 — a consumer accepts the integer and the float form.
+        s = Session()
+        s.add_converse_handler("holder", activated_at=10.0)
+        s.set_response_mode("holder", expires_at=2000)
+        s.prune_converse_handlers(ttl=60, now=1000.0)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers], ["holder"])
 
     def test_a_window_that_ends_now_gives_no_exemption(self):
         # §4.1 — the window is open only while expires_at is in the future.
