@@ -141,14 +141,18 @@ returns the same envelope as a dictionary:
 m.as_dict   # {'type': 'ovos.test', 'data': {...}, 'context': {...}}
 ```
 
-`deserialize` rejects malformed payloads as `MalformedMessage`:
-unparsable JSON, non-object root, unknown top-level keys, missing
-`type`, a `type` that is not a string or breaks the OVOS-MSG-1 §2.1
-syntax, wrong value types. `serialize` rejects the same `type` values.
+`deserialize` rejects a malformed payload as `MalformedMessage`:
+unparsable JSON, a root that is not an object, a missing `type`, a
+`type` that is not a string or breaks the OVOS-MSG-1 §2.1 syntax, and a
+`data` or `context` that is not an object. It ignores an unknown
+top-level key. `serialize` rejects the same `type` values.
+
 The §2.1 syntax is non-empty segments of ASCII letters, digits, `_` and
 `-`, joined by single `.` or `:`. The constructor does not check it, so
-`Message("")` works as a placeholder for `forward`. Both `str` and `bytes` are accepted, and an
-already-parsed `dict` short-circuits the JSON step.
+`Message("")` works as a placeholder for `forward`.
+
+`deserialize` accepts `str` and `bytes`, and an already-parsed `dict`
+skips the JSON step.
 
 ## A note on correlation
 

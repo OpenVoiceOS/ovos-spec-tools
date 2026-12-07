@@ -177,8 +177,9 @@ of their own subclass.
   to `json.loads(m.serialize())`. Nested `.serialize()`-walking carriers
   are converted the same way they would be on the wire.
 - `Message.deserialize(payload) -> Message`: parse a JSON string,
-  bytes, or already-parsed dict. Rejects unknown top-level keys, missing
-  `type`, wrong value types, NaN/Infinity as `MalformedMessage`.
+  bytes, or already-parsed dict. Raises `MalformedMessage` for a missing
+  `type`, a `type` that breaks the OVOS-MSG-1 §2.1 syntax, and a `data`
+  or `context` that is not an object. Ignores an unknown top-level key.
 
 ### `MalformedMessage`
 
