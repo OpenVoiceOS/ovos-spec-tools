@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.19.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.19.1a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.19.0a1...1.19.1a1)
+
+**Merged pull requests:**
+
+- fix: support Python 3.10 [\#225](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/225) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.19.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.19.0a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.18.2a1...1.19.0a1)
