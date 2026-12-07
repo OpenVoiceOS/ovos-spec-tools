@@ -517,7 +517,18 @@ class Session:
         """
         handlers = self._promote_handler(self.converse_handlers, skill_id, activated_at)
         if cap and cap > 0 and len(handlers) > cap:
-            del handlers[cap:]
+            holder = self._response_holder()
+            # another thread can change the live list: evict on a copy
+            kept = list(handlers)
+            excess = len(kept) - cap
+            # from the tail, and never the holder of the response window (§2.1)
+            for i in range(len(kept) - 1, -1, -1):
+                if not excess:
+                    break
+                if holder is None or kept[i].get("skill_id") != holder:
+                    del kept[i]
+                    excess -= 1
+            handlers[:] = kept
 
     def remove_converse_handler(self, skill_id: str):
         """Remove ``skill_id`` from ``converse_handlers``."""
@@ -533,10 +544,24 @@ class Session:
         if not ttl or ttl <= 0:
             return
         now = now if now is not None else time.time()
+        holder = self._response_holder(now)
         self.converse_handlers[:] = [
             h for h in self.converse_handlers
             if now - h.get("activated_at", now) <= ttl
+            or (holder is not None and h.get("skill_id") == holder)
         ]
+
+    def _response_holder(self, now: Optional[float] = None) -> Optional[str]:
+        """The skill whose response window is open (OVOS-CONVERSE-1 §2.2), or ``None``."""
+        mode = self.response_mode
+        if not mode:
+            return None
+        expires_at = mode.get("expires_at")
+        now = now if now is not None else time.time()
+        # the value comes from the wire
+        if isinstance(expires_at, (int, float)) and expires_at > now:
+            return mode.get("skill_id")
+        return None
 
     # response_mode (OVOS-CONVERSE-1 §2.2) — single-holder
     def set_response_mode(self, skill_id: str, expires_at: float):

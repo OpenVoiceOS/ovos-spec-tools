@@ -4,6 +4,7 @@ Every section heading below cites the spec section under test. The
 handler-list sections additionally cite OVOS-PIPELINE-1 §7.1 and
 OVOS-CONVERSE-1 §2.1 / §2.2 / §3, whose fields SESSION-1 §3 registers."""
 import json
+import time
 import unittest
 
 from ovos_spec_tools import (
@@ -463,6 +464,97 @@ class TestConverseHandlers(unittest.TestCase):
         self.assertEqual([h["skill_id"] for h in s.converse_handlers],
                          ["s4", "s3", "s2"])
         self.assertEqual(len(s.converse_handlers), 3)
+
+    def test_cap_keeps_the_response_mode_holder(self):
+        # §2.1 — the holder of an open response window is not evicted: the
+        # next-least-recent entry goes in its place.
+        s = Session()
+        for i in range(3):
+            s.add_converse_handler(f"s{i}", activated_at=float(i), cap=3)
+        s.set_response_mode("s0", expires_at=time.time() + 60)
+        s.add_converse_handler("new", activated_at=99.0, cap=3)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers],
+                         ["new", "s2", "s0"])
+
+    def test_cap_evicts_a_holder_whose_window_expired(self):
+        # §2.1 — the exemption ends when the window is stale or absent.
+        s = Session()
+        for i in range(3):
+            s.add_converse_handler(f"s{i}", activated_at=float(i), cap=3)
+        s.set_response_mode("s0", expires_at=time.time() - 1)
+        s.add_converse_handler("new", activated_at=99.0, cap=3)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers],
+                         ["new", "s2", "s1"])
+
+    def test_ttl_prune_keeps_the_response_mode_holder(self):
+        # §2.1 / §3.2 — the TTL does not prune the holder of an open window.
+        s = Session()
+        s.add_converse_handler("old", activated_at=10.0)
+        s.add_converse_handler("holder", activated_at=20.0)
+        s.add_converse_handler("fresh", activated_at=990.0)
+        s.set_response_mode("holder", expires_at=2000.0)
+        s.prune_converse_handlers(ttl=60, now=1000.0)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers],
+                         ["fresh", "holder"])
+        s.set_response_mode("holder", expires_at=999.0)
+        s.prune_converse_handlers(ttl=60, now=1000.0)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers], ["fresh"])
+
+    def test_cap_does_not_index_the_live_list(self):
+        # another thread can shrink converse_handlers during the eviction;
+        # this list shrinks each time an index is read
+        class Shrinking(list):
+            def __getitem__(self, index):
+                if isinstance(index, int) and len(self) > 1:
+                    list.pop(self)
+                return list.__getitem__(self, index)
+
+            def __delitem__(self, index):
+                if isinstance(index, int) and len(self) > 1:
+                    list.pop(self)
+                list.__delitem__(self, index)
+
+        s = Session()
+        s.converse_handlers = Shrinking(
+            {"skill_id": f"s{i}", "activated_at": float(i)} for i in range(4))
+        s.set_response_mode("s0", expires_at=time.time() + 60)
+        s.add_converse_handler("new", activated_at=99.0, cap=3)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers],
+                         ["new", "s0", "s1"])
+
+    def test_an_integer_expires_at_opens_the_window(self):
+        # §2.2 — a consumer accepts the integer and the float form.
+        s = Session()
+        s.add_converse_handler("holder", activated_at=10.0)
+        s.set_response_mode("holder", expires_at=2000)
+        s.prune_converse_handlers(ttl=60, now=1000.0)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers], ["holder"])
+
+    def test_a_window_that_ends_now_gives_no_exemption(self):
+        # §4.1 — the window is open only while expires_at is in the future.
+        s = Session()
+        s.add_converse_handler("holder", activated_at=10.0)
+        s.set_response_mode("holder", expires_at=1000.0)
+        s.prune_converse_handlers(ttl=60, now=1000.0)
+        self.assertEqual(s.converse_handlers, [])
+
+    def test_an_expires_at_that_is_not_a_number_gives_no_exemption(self):
+        # the value comes from the wire: no raise, and no open window, so
+        # the named skill (the oldest entry) is evicted like the others
+        for bad in ("soon", None, [2000.0], {"at": 2000.0}):
+            with self.subTest(expires_at=bad):
+                wire = {"session_id": "s",
+                        "response_mode": {"skill_id": "s2", "expires_at": bad},
+                        "converse_handlers": [
+                            {"skill_id": f"s{i}", "activated_at": float(2 - i)}
+                            for i in range(3)]}
+                s = Session.deserialize(wire)
+                s.add_converse_handler("new", activated_at=99.0, cap=3)
+                self.assertEqual([h["skill_id"] for h in s.converse_handlers],
+                                 ["new", "s0", "s1"])
+                s = Session.deserialize(wire)
+                s.prune_converse_handlers(ttl=1, now=1000.0)
+                self.assertEqual(s.converse_handlers, [])
 
     def test_not_capped_on_construction(self):
         # §2.1 — a constructed session with an over-cap converse_handlers
