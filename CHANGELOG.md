@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.20.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.20.0a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.19.4a1...1.20.0a1)
+
+**Merged pull requests:**
+
+- feat: add public is\_valid\_type for the OVOS-MSG-1 §2.1 type syntax [\#238](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/238) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.19.4a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.19.4a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.19.3a1...1.19.4a1)
@@ -377,10 +385,6 @@
 ## [1.10.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.10.2a1) (2026-09-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.10.1a1...1.10.2a1)
-
-**Merged pull requests:**
-
-- fix: a wrong-typed session\_id names the default session \(SESSION-1 §2, §3.1\) [\#119](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/119) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.10.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.10.1a1) (2026-09-03)
 
