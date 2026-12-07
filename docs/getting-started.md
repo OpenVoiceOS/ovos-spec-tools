@@ -22,14 +22,13 @@ matching the formal specifications. Depend on it instead of rolling your own.
 ## Install
 
 ```bash
-uv pip install --prerelease=allow ovos-spec-tools               # core
-uv pip install --prerelease=allow "ovos-spec-tools[langcodes]"  # adds the full language distance
+uv pip install --prerelease=allow ovos-spec-tools
 ```
 
-The core package depends only on `linguatag`. The optional `langcodes` extra
-improves only one thing: how a missing language falls back to a near one
-(see [Language matching](language-matching.md)); everything else works without
-it.
+The package depends only on `linguatag`. `linguatag` has no dependencies and
+does the full language matching (see [Language matching](language-matching.md)).
+The `langcodes` extra installs nothing. It exists so that a pin on
+`ovos-spec-tools[langcodes]` still resolves.
 
 Requires Python 3.10 or newer.
 

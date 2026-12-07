@@ -9,7 +9,7 @@ models alike.
 The implementation is `linguatag <https://github.com/TigreGotico/linguatag>`_;
 this module re-exports it. A tag with no region is measured from its default
 region, the region where the language first appeared and is still spoken:
-``en`` is ``en-GB`` and ``pt`` is ``pt-PT``. A tag that ``langcodes`` cannot
+``en`` is ``en-GB`` and ``pt`` is ``pt-PT``. A tag that ``linguatag`` cannot
 parse, such as a voice id, is measured as its longest parseable prefix. The
 linguatag README documents the full rule set.
 """
