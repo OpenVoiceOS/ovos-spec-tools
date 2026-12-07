@@ -620,6 +620,42 @@ class TestConverseHandlers(unittest.TestCase):
 
 # --- OVOS-CONVERSE-1 §2.2 response_mode ------------------------------------
 
+class TestResponseHolder(unittest.TestCase):
+    def _holder(self, response_mode, now=1000.0):
+        s = Session()
+        s.response_mode = response_mode
+        return s.response_holder(now)
+
+    def test_open_window_gives_skill_id(self):
+        self.assertEqual(
+            self._holder({"skill_id": "a", "expires_at": 1000.5}), "a")
+
+    def test_integer_expires_at_later_than_now(self):
+        self.assertEqual(
+            self._holder({"skill_id": "a", "expires_at": 1001}), "a")
+
+    def test_ended_window_gives_none(self):
+        self.assertIsNone(self._holder({"skill_id": "a", "expires_at": 999.0}))
+
+    def test_expires_at_equal_to_now_gives_none(self):
+        self.assertIsNone(self._holder({"skill_id": "a", "expires_at": 1000.0}))
+
+    def test_expires_at_not_a_number_gives_none(self):
+        for bad in ("soon", None, [1001], {"t": 1001}):
+            with self.subTest(expires_at=bad):
+                self.assertIsNone(
+                    self._holder({"skill_id": "a", "expires_at": bad}))
+
+    def test_no_response_mode_gives_none(self):
+        self.assertIsNone(self._holder(None))
+
+    def test_set_response_mode_roundtrip(self):
+        s = Session()
+        s.set_response_mode("b", expires_at=2000.0)
+        self.assertEqual(s.response_holder(1999.0), "b")
+        self.assertIsNone(s.response_holder(2000.0))
+
+
 class TestResponseMode(unittest.TestCase):
     def test_absent_by_default(self):
         s = Session()

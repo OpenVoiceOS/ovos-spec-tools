@@ -517,7 +517,7 @@ class Session:
         """
         handlers = self._promote_handler(self.converse_handlers, skill_id, activated_at)
         if cap and cap > 0 and len(handlers) > cap:
-            holder = self._response_holder()
+            holder = self.response_holder()
             # another thread can change the live list: evict on a copy
             kept = list(handlers)
             excess = len(kept) - cap
@@ -544,15 +544,18 @@ class Session:
         if not ttl or ttl <= 0:
             return
         now = now if now is not None else time.time()
-        holder = self._response_holder(now)
+        holder = self.response_holder(now)
         self.converse_handlers[:] = [
             h for h in self.converse_handlers
             if now - h.get("activated_at", now) <= ttl
             or (holder is not None and h.get("skill_id") == holder)
         ]
 
-    def _response_holder(self, now: Optional[float] = None) -> Optional[str]:
-        """The skill whose response window is open (OVOS-CONVERSE-1 §2.2), or ``None``."""
+    def response_holder(self, now: Optional[float] = None) -> Optional[str]:
+        """The skill whose response window is open, or ``None`` (OVOS-CONVERSE-1 §2.2).
+
+        The window is open only when ``response_mode["expires_at"]`` is a number later than ``now``.
+        """
         mode = self.response_mode
         if not mode:
             return None
