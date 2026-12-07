@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.19.1a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.19.1a2) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.19.1a1...1.19.1a2)
+
+**Merged pull requests:**
+
+- docs: language matching needs no extra; the langcodes extra installs nothing [\#229](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/229) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.19.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.19.1a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.19.0a1...1.19.1a1)
@@ -362,10 +370,6 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.9.1a1...1.10.0a1)
 
-**Merged pull requests:**
-
-- feat: SCHEDULER-1 message topics [\#111](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/111) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [1.9.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.9.1a1) (2026-09-02)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.9.0a1...1.9.1a1)
@@ -377,10 +381,6 @@
 ## [1.9.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.9.0a1) (2026-09-02)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.8.0a2...1.9.0a1)
-
-**Merged pull requests:**
-
-- feat: converse and fallback poll topics [\#112](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/112) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.8.0a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.8.0a2) (2026-08-31)
 
