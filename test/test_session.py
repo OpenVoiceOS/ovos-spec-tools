@@ -878,6 +878,71 @@ class TestMalformedHandlerSkillId(unittest.TestCase):
 
 
 
+class TestHandlerFieldTypes(unittest.TestCase):
+    """OVOS-SESSION-1 §2 / OVOS-CONVERSE-1 §2.1, §2.2: a wrong-typed field reads as omitted."""
+
+    BAD_ACTIVATED_AT = ("yesterday", {"a": 1}, True, None,
+                        float("nan"), float("inf"), float("-inf"))
+
+    def _assert_dropped(self, payload, field, empty):
+        payload = {"session_id": "s1", "lang": "en-US", **payload}
+        with self.assertLogs("ovos_spec_tools.session", level="WARNING") as logs:
+            sess = Session.from_dict(payload)
+        self.assertEqual(len(logs.records), 1)
+        self.assertIn("`%s`" % field, logs.records[0].getMessage())
+        self.assertEqual(sess.session_id, "s1")
+        self.assertEqual(sess.lang, "en-US")
+        self.assertEqual(getattr(sess, field), empty)
+
+    def test_bad_activated_at_drops_field(self):
+        for field in ("active_handlers", "converse_handlers"):
+            for bad in self.BAD_ACTIVATED_AT:
+                for entry in ({"skill_id": "a", "activated_at": bad},
+                              ["a", bad]):
+                    with self.subTest(field=field, bad=bad, entry=entry):
+                        self._assert_dropped({field: [entry]}, field, [])
+
+    def test_good_activated_at_kept(self):
+        for field in ("active_handlers", "converse_handlers"):
+            sess = Session.from_dict({field: [
+                {"skill_id": "a", "activated_at": 5},
+                {"skill_id": "b", "activated_at": 2.5},
+                ["c", 7]]})
+            self.assertEqual(getattr(sess, field), [
+                {"skill_id": "a", "activated_at": 5},
+                {"skill_id": "b", "activated_at": 2.5},
+                {"skill_id": "c", "activated_at": 7}])
+
+    def test_missing_activated_at_defaults_to_now(self):
+        before = time.time()
+        sess = Session.from_dict({"converse_handlers": [{"skill_id": "a"}, ["b"]]})
+        for entry in sess.converse_handlers:
+            self.assertGreaterEqual(entry["activated_at"], before)
+
+    def test_constructor_raises_on_bad_activated_at(self):
+        with self.assertRaises(MalformedSession):
+            Session(converse_handlers=[{"skill_id": "a", "activated_at": "x"}])
+
+    def test_bad_response_mode_drops_field(self):
+        for bad in ({"skill_id": 5, "expires_at": 10},
+                    {"skill_id": "a", "expires_at": "soon"},
+                    {"skill_id": "a", "expires_at": True},
+                    {"skill_id": "a", "expires_at": float("nan")}):
+            with self.subTest(bad=bad):
+                self._assert_dropped({"response_mode": bad},
+                                     "response_mode", None)
+
+    def test_good_response_mode_kept(self):
+        for expires_at in (10, 10.5):
+            sess = Session.from_dict({"response_mode": {
+                "skill_id": "a", "expires_at": expires_at}})
+            self.assertEqual(sess.response_mode,
+                             {"skill_id": "a", "expires_at": expires_at})
+        sess = Session.from_dict({"response_mode": {"skill_id": "a"}})
+        self.assertEqual(sess.response_mode,
+                         {"skill_id": "a", "expires_at": -1})
+
+
 class TestPropagateKeepsClass(unittest.TestCase):
     """OVOS-SESSION-1 §4: the derived session is a copy of the same class."""
 

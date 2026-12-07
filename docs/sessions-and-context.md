@@ -50,6 +50,13 @@ location
 | `persona_id` | OVOS-PERSONA-1 | The ID of the active persona, or `None` |
 | `fallback_handlers` | OVOS-FALLBACK-1 | The ordered list of fallback handlers, or `None` |
 
+`Session.from_dict` reads a field of the wrong wire type as omitted (OVOS-SESSION-1 §2). It logs one warning that names the field and the type received, and it keeps the other fields. These values are malformed:
+
+- a handler in `active_handlers` or `converse_handlers` whose `activated_at` is present and is not a finite number, `null` included
+- a `response_mode` whose `skill_id` is not a string, or whose `expires_at` is present and is not a finite number
+
+A `bool` is not a number. The `Session` constructor raises `MalformedSession` for the same values. A handler with no `activated_at` gets the current time.
+
 ### SessionManager
 
 `SessionManager` is the store of the orchestrator. It is not part of a spec. It holds one session, the reserved `default` session. Each other session belongs to its client: its state arrives whole on each inbound message. The default session folds like any other session.
