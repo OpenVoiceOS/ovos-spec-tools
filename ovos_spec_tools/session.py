@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 import time
 from copy import deepcopy
 from threading import RLock
@@ -107,6 +108,13 @@ class MalformedSession(ValueError):
     :meth:`Session.from_dict` does not raise for a ``null`` or for one bad
     field. It logs and omits the field (§2).
     """
+
+
+def _is_finite_number(value: Any) -> bool:
+    """True for an ``int`` or ``float`` that a finite float can hold; a ``bool`` is not a number on the wire."""
+    # a comparison, because math.isfinite raises on an int too large for a float
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and abs(value) <= sys.float_info.max)
 
 
 def _wire_type(value: Any) -> str:
@@ -462,6 +470,9 @@ class Session:
             if not isinstance(skill_id, str):
                 raise MalformedSession(
                     "handler skill_id must be a string (§2)")
+            if not _is_finite_number(activated_at):
+                raise MalformedSession(
+                    "handler activated_at must be a finite number (CONVERSE-1 §2.1)")
             if skill_id in seen:
                 continue
             seen.add(skill_id)
@@ -475,10 +486,16 @@ class Session:
         if not isinstance(response_mode, dict):
             return None
         skill_id = response_mode.get("skill_id")
+        if skill_id is not None and not isinstance(skill_id, str):
+            raise MalformedSession(
+                "response_mode skill_id must be a string (CONVERSE-1 §2.2)")
         if not skill_id:
             return None
-        return {"skill_id": skill_id,
-                "expires_at": response_mode.get("expires_at", -1)}
+        expires_at = response_mode.get("expires_at", -1)
+        if not _is_finite_number(expires_at):
+            raise MalformedSession(
+                "response_mode expires_at must be a finite number (CONVERSE-1 §2.2)")
+        return {"skill_id": skill_id, "expires_at": expires_at}
 
     @staticmethod
     def _promote_handler(handlers: List[Dict[str, Any]], skill_id: str,
