@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.19.4a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.19.4a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.19.3a1...1.19.4a1)
+
+**Merged pull requests:**
+
+- fix: reject non-finite numbers, non-UTF-8 bytes and over-deep nesting as malformed [\#234](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/234) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.19.3a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.19.3a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.19.2a1...1.19.3a1)
