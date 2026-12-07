@@ -4,6 +4,7 @@ Every section heading below cites the spec section under test. The
 handler-list sections additionally cite OVOS-PIPELINE-1 §7.1 and
 OVOS-CONVERSE-1 §2.1 / §2.2 / §3, whose fields SESSION-1 §3 registers."""
 import json
+import time
 import unittest
 
 from ovos_spec_tools import (
@@ -463,6 +464,41 @@ class TestConverseHandlers(unittest.TestCase):
         self.assertEqual([h["skill_id"] for h in s.converse_handlers],
                          ["s4", "s3", "s2"])
         self.assertEqual(len(s.converse_handlers), 3)
+
+    def test_cap_keeps_the_response_mode_holder(self):
+        # §2.1 — the holder of an open response window is not evicted: the
+        # next-least-recent entry goes in its place.
+        s = Session()
+        for i in range(3):
+            s.add_converse_handler(f"s{i}", activated_at=float(i), cap=3)
+        s.set_response_mode("s0", expires_at=time.time() + 60)
+        s.add_converse_handler("new", activated_at=99.0, cap=3)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers],
+                         ["new", "s2", "s0"])
+
+    def test_cap_evicts_a_holder_whose_window_expired(self):
+        # §2.1 — the exemption ends when the window is stale or absent.
+        s = Session()
+        for i in range(3):
+            s.add_converse_handler(f"s{i}", activated_at=float(i), cap=3)
+        s.set_response_mode("s0", expires_at=time.time() - 1)
+        s.add_converse_handler("new", activated_at=99.0, cap=3)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers],
+                         ["new", "s2", "s1"])
+
+    def test_ttl_prune_keeps_the_response_mode_holder(self):
+        # §2.1 / §3.2 — the TTL does not prune the holder of an open window.
+        s = Session()
+        s.add_converse_handler("old", activated_at=10.0)
+        s.add_converse_handler("holder", activated_at=20.0)
+        s.add_converse_handler("fresh", activated_at=990.0)
+        s.set_response_mode("holder", expires_at=2000.0)
+        s.prune_converse_handlers(ttl=60, now=1000.0)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers],
+                         ["fresh", "holder"])
+        s.set_response_mode("holder", expires_at=999.0)
+        s.prune_converse_handlers(ttl=60, now=1000.0)
+        self.assertEqual([h["skill_id"] for h in s.converse_handlers], ["fresh"])
 
     def test_not_capped_on_construction(self):
         # §2.1 — a constructed session with an over-cap converse_handlers
