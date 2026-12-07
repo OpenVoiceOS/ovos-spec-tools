@@ -16,7 +16,9 @@ from ovos_spec_tools import (
     Message,
     SpecMessage,
 )
+import ovos_spec_tools.message as message_module
 from ovos_spec_tools.message import _TYPE_SYNTAX_RE
+from ovos_spec_tools.session import MalformedSession, parse_session_payload
 
 
 # --- §2 envelope ------------------------------------------------------------
@@ -678,14 +680,27 @@ class TestUnparsablePayload:
         assert Message.deserialize(bytearray(wire)).data == {"x": "é"}
 
     @pytest.mark.parametrize("open_, close", [("[", "]"), ('{"a":', "}")])
-    def test_deep_nesting_is_malformed_and_recoverable(self, open_, close):
+    def test_deep_nesting_never_raises_recursion_error(self, open_, close):
+        """The depth that the parser refuses differs between interpreters."""
         n = 100000
         deep = '{"type":"a.b","data":{"x":%s1%s}}' % (open_ * n, close * n)
-        with pytest.raises(MalformedMessage):
-            Message.deserialize(deep)
-        with pytest.raises(MalformedMessage):
-            Message.deserialize(deep.encode())
+        for payload in (deep, deep.encode()):
+            try:
+                assert Message.deserialize(payload).msg_type == "a.b"
+            except MalformedMessage as exc:
+                assert "nested too deeply (§6)" in str(exc)
         assert Message.deserialize('{"type":"a.b"}').msg_type == "a.b"
+
+    def test_parser_recursion_error_is_malformed(self, monkeypatch):
+        class _Refuses:
+            @staticmethod
+            def decode(text):
+                raise RecursionError("maximum recursion depth exceeded")
+        monkeypatch.setattr(message_module, "_FINITE_DECODER", _Refuses)
+        with pytest.raises(MalformedMessage, match="nested too deeply"):
+            Message.deserialize('{"type":"a.b"}')
+        with pytest.raises(MalformedSession, match="nested too deeply"):
+            parse_session_payload('{"session_id":"s"}')
 
 
 class TestWhitespaceAndBom:
