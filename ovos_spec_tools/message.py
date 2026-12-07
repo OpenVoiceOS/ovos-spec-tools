@@ -10,6 +10,7 @@ import json
 import logging
 import re
 from copy import deepcopy
+from math import isinf
 from typing import Any, Dict, List, Optional, Union
 
 _log = logging.getLogger(__name__)
@@ -61,6 +62,34 @@ def _freeze(value: Any) -> Any:
     except TypeError:
         return repr(value)
     return value
+
+
+def _reject_constant(name: str) -> Any:
+    raise ValueError(f"{name} is not a finite JSON number")
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if isinf(value):
+        raise ValueError(f"{text} is not a finite JSON number")
+    return value
+
+
+_FINITE_DECODER = json.JSONDecoder(parse_constant=_reject_constant,
+                                   parse_float=_finite_float)
+
+
+def _loads_finite(payload: Union[str, bytes, bytearray], error: type,
+                  what: str, section: str) -> Any:
+    """``json.loads`` of UTF-8 text or bytes, raising ``error`` for anything that is not finite, valid JSON."""
+    try:
+        if isinstance(payload, (bytes, bytearray)):
+            payload = payload.decode("utf-8")
+        return _FINITE_DECODER.decode(payload)
+    except ValueError as exc:
+        raise error(f"{what} is not valid JSON ({section}): {exc}") from exc
+    except RecursionError as exc:
+        raise error(f"{what} is nested too deeply ({section})") from exc
 
 
 class MalformedMessage(ValueError, AssertionError):
@@ -165,19 +194,17 @@ class Message:
                     ) -> Message:
         """Build a ``cls`` from JSON text, UTF-8 bytes or a parsed dict (OVOS-MSG-1 §6).
 
+        Text and bytes must be finite JSON: ``NaN``, ``Infinity``, ``-Infinity``,
+        a number that overflows to infinity and bytes that are not UTF-8 are
+        rejected. A parsed dict is not checked for numbers.
+
         Raises MalformedMessage for invalid JSON, a root that is not an object,
         a missing ``type``, a ``type`` that breaks the §2.1 syntax, or a ``data`` / ``context`` that is not an object
         (§7). An absent or null ``data`` / ``context`` is ``{}``. Unknown
         top-level keys are ignored (§2).
         """
-        if isinstance(payload, (bytes, bytearray)):
-            payload = payload.decode("utf-8")
-        if isinstance(payload, str):
-            try:
-                obj = json.loads(payload)
-            except json.JSONDecodeError as exc:
-                raise MalformedMessage(
-                    f"payload is not valid JSON: {exc}") from exc
+        if isinstance(payload, (str, bytes, bytearray)):
+            obj = _loads_finite(payload, MalformedMessage, "payload", "§6")
         else:
             obj = payload
         if not isinstance(obj, dict):

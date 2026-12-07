@@ -179,7 +179,10 @@ of their own subclass.
 - `Message.deserialize(payload) -> Message`: parse a JSON string,
   bytes, or already-parsed dict. Raises `MalformedMessage` for a missing
   `type`, a `type` that breaks the OVOS-MSG-1 §2.1 syntax, and a `data`
-  or `context` that is not an object. Ignores an unknown top-level key.
+  or `context` that is not an object. Also raises it for text or bytes
+  with a non-finite number, bytes that are not UTF-8 and a frame nested
+  too deeply for the parser. A parsed dict is not checked for numbers.
+  Ignores an unknown top-level key.
 
 ### `MalformedMessage`
 

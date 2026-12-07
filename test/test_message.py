@@ -16,7 +16,9 @@ from ovos_spec_tools import (
     Message,
     SpecMessage,
 )
+import ovos_spec_tools.message as message_module
 from ovos_spec_tools.message import _TYPE_SYNTAX_RE
+from ovos_spec_tools.session import MalformedSession, parse_session_payload
 
 
 # --- §2 envelope ------------------------------------------------------------
@@ -631,3 +633,83 @@ class TestTypeSyntax:
         assert Message("").msg_type == ""
         assert Message("").forward("a.b").serialize() == \
             json.dumps({"type": "a.b", "data": {}, "context": {}})
+
+
+# --- §6 finite, UTF-8, parsable payloads ------------------------------------
+
+_NON_FINITE_FRAMES = [
+    '{"type":"a.b","data":{"x":%s}}',
+    '{"type":"a.b","context":{"x":%s}}',
+    '{"type":"a.b","data":{"x":[1,{"y":%s}]}}',
+]
+_NON_FINITE = ["NaN", "Infinity", "-Infinity", "1e999", "-1e999"]
+
+
+class TestUnparsablePayload:
+    @pytest.mark.parametrize("constant", _NON_FINITE)
+    @pytest.mark.parametrize("frame", _NON_FINITE_FRAMES)
+    def test_non_finite_number_is_malformed(self, frame, constant):
+        text = frame % constant
+        with pytest.raises(MalformedMessage):
+            Message.deserialize(text)
+        with pytest.raises(MalformedMessage):
+            Message.deserialize(text.encode())
+
+    def test_string_value_and_key_named_like_a_constant_round_trip(self):
+        wire = '{"type":"a.b","data":{"Infinity":"NaN"}}'
+        for payload in (wire, wire.encode()):
+            m = Message.deserialize(payload)
+            assert m.data == {"Infinity": "NaN"}
+            assert Message.deserialize(m.serialize()).data == {"Infinity": "NaN"}
+
+    @pytest.mark.parametrize("text, value", [
+        ("1e308", 1e308), ("-1e308", -1e308),
+        ("12345678901234567890", 12345678901234567890), ("1.5", 1.5)])
+    def test_large_finite_number_is_kept(self, text, value):
+        m = Message.deserialize('{"type":"a.b","data":{"x":%s}}' % text)
+        assert m.data["x"] == value
+        assert type(m.data["x"]) is type(value)
+
+    def test_bytes_that_are_not_utf8_are_malformed(self):
+        with pytest.raises(MalformedMessage):
+            Message.deserialize(b"\xff\xfe")
+
+    def test_utf8_bytes_are_decoded(self):
+        wire = '{"type":"a.b","data":{"x":"é"}}'.encode("utf-8")
+        assert Message.deserialize(wire).data == {"x": "é"}
+        assert Message.deserialize(bytearray(wire)).data == {"x": "é"}
+
+    @pytest.mark.parametrize("open_, close", [("[", "]"), ('{"a":', "}")])
+    def test_deep_nesting_never_raises_recursion_error(self, open_, close):
+        """The depth that the parser refuses differs between interpreters."""
+        n = 100000
+        deep = '{"type":"a.b","data":{"x":%s1%s}}' % (open_ * n, close * n)
+        for payload in (deep, deep.encode()):
+            try:
+                assert Message.deserialize(payload).msg_type == "a.b"
+            except MalformedMessage as exc:
+                assert "nested too deeply (§6)" in str(exc)
+        assert Message.deserialize('{"type":"a.b"}').msg_type == "a.b"
+
+    def test_parser_recursion_error_is_malformed(self, monkeypatch):
+        class _Refuses:
+            @staticmethod
+            def decode(text):
+                raise RecursionError("maximum recursion depth exceeded")
+        monkeypatch.setattr(message_module, "_FINITE_DECODER", _Refuses)
+        with pytest.raises(MalformedMessage, match="nested too deeply"):
+            Message.deserialize('{"type":"a.b"}')
+        with pytest.raises(MalformedSession, match="nested too deeply"):
+            parse_session_payload('{"session_id":"s"}')
+
+
+class TestWhitespaceAndBom:
+    def test_surrounding_whitespace_is_accepted(self):
+        assert Message.deserialize(' \n{"type":"a.b"}\t\n ').msg_type == "a.b"
+
+    @pytest.mark.parametrize("payload", [
+        '{"type":"a.b"} x', "", "   ", "﻿" + '{"type":"a.b"}',
+        b'\xef\xbb\xbf{"type":"a.b"}'])
+    def test_trailing_text_empty_and_bom_are_malformed(self, payload):
+        with pytest.raises(MalformedMessage):
+            Message.deserialize(payload)
