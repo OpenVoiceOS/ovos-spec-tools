@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
-import math
+import sys
 import time
 from copy import deepcopy
 from threading import RLock
@@ -111,9 +111,10 @@ class MalformedSession(ValueError):
 
 
 def _is_finite_number(value: Any) -> bool:
-    """True for a finite ``int`` or ``float``; a ``bool`` is not a number on the wire."""
+    """True for an ``int`` or ``float`` that a finite float can hold; a ``bool`` is not a number on the wire."""
+    # a comparison, because math.isfinite raises on an int too large for a float
     return (isinstance(value, (int, float)) and not isinstance(value, bool)
-            and math.isfinite(value))
+            and abs(value) <= sys.float_info.max)
 
 
 def _wire_type(value: Any) -> str:

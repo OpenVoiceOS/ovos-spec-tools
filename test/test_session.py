@@ -881,8 +881,10 @@ class TestMalformedHandlerSkillId(unittest.TestCase):
 class TestHandlerFieldTypes(unittest.TestCase):
     """OVOS-SESSION-1 §2 / OVOS-CONVERSE-1 §2.1, §2.2: a wrong-typed field reads as omitted."""
 
+    # 10 ** 400 is a JSON integer that no float holds
     BAD_ACTIVATED_AT = ("yesterday", {"a": 1}, True, None,
-                        float("nan"), float("inf"), float("-inf"))
+                        float("nan"), float("inf"), float("-inf"),
+                        10 ** 400, -(10 ** 400))
 
     def _assert_dropped(self, payload, field, empty):
         payload = {"session_id": "s1", "lang": "en-US", **payload}
@@ -927,7 +929,8 @@ class TestHandlerFieldTypes(unittest.TestCase):
         for bad in ({"skill_id": 5, "expires_at": 10},
                     {"skill_id": "a", "expires_at": "soon"},
                     {"skill_id": "a", "expires_at": True},
-                    {"skill_id": "a", "expires_at": float("nan")}):
+                    {"skill_id": "a", "expires_at": float("nan")},
+                    {"skill_id": "a", "expires_at": 10 ** 400}):
             with self.subTest(bad=bad):
                 self._assert_dropped({"response_mode": bad},
                                      "response_mode", None)
