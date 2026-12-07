@@ -10,6 +10,7 @@ import json
 import logging
 import re
 from copy import deepcopy
+from math import isinf
 from typing import Any, Dict, List, Optional, Union
 
 _log = logging.getLogger(__name__)
@@ -63,18 +64,19 @@ def _freeze(value: Any) -> Any:
     return value
 
 
-_INF = float("inf")
-
-
 def _reject_constant(name: str) -> Any:
     raise ValueError(f"{name} is not a finite JSON number")
 
 
 def _finite_float(text: str) -> float:
     value = float(text)
-    if value in (_INF, -_INF):
+    if isinf(value):
         raise ValueError(f"{text} is not a finite JSON number")
     return value
+
+
+_FINITE_DECODER = json.JSONDecoder(parse_constant=_reject_constant,
+                                   parse_float=_finite_float)
 
 
 def _loads_finite(payload: Union[str, bytes, bytearray], error: type,
@@ -83,8 +85,7 @@ def _loads_finite(payload: Union[str, bytes, bytearray], error: type,
     try:
         if isinstance(payload, (bytes, bytearray)):
             payload = payload.decode("utf-8")
-        return json.loads(payload, parse_constant=_reject_constant,
-                          parse_float=_finite_float)
+        return _FINITE_DECODER.decode(payload)
     except ValueError as exc:
         raise error(f"{what} is not valid JSON ({section}): {exc}") from exc
     except RecursionError as exc:

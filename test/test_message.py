@@ -686,3 +686,15 @@ class TestUnparsablePayload:
         with pytest.raises(MalformedMessage):
             Message.deserialize(deep.encode())
         assert Message.deserialize('{"type":"a.b"}').msg_type == "a.b"
+
+
+class TestWhitespaceAndBom:
+    def test_surrounding_whitespace_is_accepted(self):
+        assert Message.deserialize(' \n{"type":"a.b"}\t\n ').msg_type == "a.b"
+
+    @pytest.mark.parametrize("payload", [
+        '{"type":"a.b"} x', "", "   ", "﻿" + '{"type":"a.b"}',
+        b'\xef\xbb\xbf{"type":"a.b"}'])
+    def test_trailing_text_empty_and_bom_are_malformed(self, payload):
+        with pytest.raises(MalformedMessage):
+            Message.deserialize(payload)
