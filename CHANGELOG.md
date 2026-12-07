@@ -1,11 +1,12 @@
 # Changelog
 
-## [1.18.3a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.18.3a1) (2026-12-07)
+## [1.19.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.19.0a1) (2026-12-07)
 
-[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.18.2a1...1.18.3a1)
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.18.2a1...1.19.0a1)
 
 **Merged pull requests:**
 
+- feat: Session.response\_holder gives the skill whose response window is open [\#221](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/221) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
 - fix: the cap and the TTL keep the holder of an open response window [\#219](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/219) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
 
 ## [1.18.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.18.2a1) (2026-12-06)
@@ -380,10 +381,6 @@
 ## [1.8.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.8.0a1) (2026-08-17)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.7.0a3...1.8.0a1)
-
-**Merged pull requests:**
-
-- feat: lazy iter\_expand for bounded template consumers [\#108](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/108) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.7.0a3](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.7.0a3) (2026-08-14)
 
