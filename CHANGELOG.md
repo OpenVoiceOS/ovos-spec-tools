@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.19.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.19.2a1) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.19.1a2...1.19.2a1)
+
+**Merged pull requests:**
+
+- fix: Session treats a wrong-typed activated\_at or response\_mode as a malformed field \(OVOS-SESSION-1 §2\) [\#228](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/228) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.19.1a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.19.1a2) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.19.1a1...1.19.1a2)
@@ -373,10 +381,6 @@
 ## [1.9.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.9.1a1) (2026-09-02)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.9.0a1...1.9.1a1)
-
-**Merged pull requests:**
-
-- fix: merge inbound fields into the default-session store per SESSION-2 §5.1 [\#114](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/114) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.9.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.9.0a1) (2026-09-02)
 
