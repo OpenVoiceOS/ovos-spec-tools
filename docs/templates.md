@@ -137,6 +137,28 @@ the eight sentences are exactly those of §4.2, the sequence above is just the
 order `expand()` happens to emit them in. Throughout, `{name}` slots are
 **opaque**: carried through and never enumerated (§4.1 final note).
 
+## Plain sentences and repeated templates
+
+A template with none of the grammar characters `( ) [ ] { } < > |` is a plain
+sentence. Its sample set is the sentence itself with its whitespace
+normalized, so `expand()` returns it without parsing it. The §3.6 sample
+checks still apply: a blank line raises `MalformedTemplate`. Most lines an
+intent engine receives are plain: they are samples a skill already expanded.
+
+One process often expands the same line several times: a skill checks its
+templates while it loads, and the intent engines in the same process expand
+them again when they receive them. `expand()` keeps the sample set of each
+template that has no `vocabularies` argument, keyed by the template and the
+direction, and returns a new list from it on the next call. `iter_expand()`
+reads a kept sample set too, but keeps none itself.
+
+- A template expanded with `vocabularies` is expanded every time, because a
+  vocabulary can change between calls.
+- A malformed template is not kept. It raises `MalformedTemplate` on every
+  call.
+- The cache holds at most 100,000 samples, oldest template first out, and it
+  does not keep a template whose samples alone would fill a quarter of it.
+
 ## The input model
 
 The grammar is built for **voice**. Templates and the utterances matched
