@@ -21,7 +21,9 @@ For the why and the worked examples, see the chapter each section links to.
 
 Expand a sentence template to its sample set. `vocabularies` is a
 `name -> list[str]` dict, needed only if the template uses `<name>` references.
-Raises `MalformedTemplate`.
+Raises `MalformedTemplate`. The sample set of a template without
+`vocabularies` is kept and returned as a new list on the next call
+([Plain sentences and repeated templates](templates.md#plain-sentences-and-repeated-templates)).
 
 ### `iter_expand(template, vocabularies=None) -> Iterator[str]`
 

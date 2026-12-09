@@ -41,6 +41,8 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
+from collections import OrderedDict
 from typing import Iterator, Dict, List, Optional, Sequence, Tuple
 
 __all__ = ["expand", "iter_expand", "fold_double_braces",
@@ -117,6 +119,9 @@ _DOUBLE_SLOT_TOKEN_RE = re.compile(r"\{\{([^{}]*)\}\}")
 # A well-formed `type:name` prefix. A malformed prefix (`number:`, `:x`,
 # `a:b:c`) does not match, and `_check_names` rejects it.
 _TYPE_PREFIX_RE = re.compile(r"\A([a-z][a-z0-9_]*):([a-z][a-z0-9_]*)\Z")
+# Any character the grammar gives a meaning to (§3). A template without one is
+# a plain sentence.
+_GRAMMAR_CHAR_RE = re.compile(r"[()\[\]{}<>|]")
 # Two named slots in a sample with only whitespace between them.
 _ADJACENT_SLOTS_RE = re.compile(r"\}\s*\{")
 # The two template directions of OVOS-INTENT-1 §2: `input` is a template an
@@ -168,7 +173,66 @@ def expand(template: str,
             malformed per OVOS-INTENT-1 §3.6.
         ValueError: if ``direction`` is neither ``"input"`` nor ``"output"``.
     """
-    return _expand(template, dict(vocabularies or {}), (), direction=direction)
+    if vocabularies or not isinstance(template, str):
+        return _expand(template, dict(vocabularies or {}), (), direction=direction)
+    known = _SAMPLE_SETS.get(template, direction)
+    if known is not None:
+        return list(known)
+    samples = _expand(template, {}, (), direction=direction)
+    _SAMPLE_SETS.put(template, direction, samples)
+    return samples
+
+
+class _SampleSetCache:
+    """The sample sets of the vocabulary-free templates expanded last.
+
+    One process expands the same template line several times while a skill
+    loads: the skill checks it, then the intent engines that receive it
+    expand it again. The sample set depends only on the template and the
+    direction, so it is kept and handed out as a new list each time.
+
+    Bounded by the number of samples it holds, oldest first out. A template
+    that raised is not kept: it raises again, with the same message.
+    """
+
+    def __init__(self, max_samples: int):
+        self.max_samples = max_samples
+        self._sets: OrderedDict[tuple[str, str], tuple[str, ...]] = OrderedDict()
+        self._held = 0
+        self._lock = threading.Lock()
+
+    def get(self, template: str, direction: str) -> tuple[str, ...] | None:
+        """The kept sample set of ``template``, or None."""
+        key = (template, direction)
+        with self._lock:
+            samples = self._sets.get(key)
+            if samples is not None:
+                self._sets.move_to_end(key)
+            return samples
+
+    def put(self, template: str, direction: str, samples: list[str]) -> None:
+        """Keep ``samples``, unless they alone would fill more than a quarter."""
+        if len(samples) > self.max_samples // 4:
+            return
+        key = (template, direction)
+        with self._lock:
+            if key in self._sets:
+                return
+            self._sets[key] = tuple(samples)
+            self._held += len(samples)
+            while self._held > self.max_samples:
+                _, dropped = self._sets.popitem(last=False)
+                self._held -= len(dropped)
+
+    def clear(self) -> None:
+        """Forget every kept sample set."""
+        with self._lock:
+            self._sets.clear()
+            self._held = 0
+
+
+#: About 10 MB of short sentences at most.
+_SAMPLE_SETS = _SampleSetCache(max_samples=100_000)
 
 
 def _expand(template: str,
@@ -191,7 +255,14 @@ def iter_expand(template: str,
     The product is not built in memory, so the first N samples of a large
     template (``itertools.islice``) cost N. A malformed template raises before
     the first sample, and a malformed sample raises when it is reached.
+    A template that :func:`expand` already expanded is read from its kept
+    sample set.
     """
+    if not vocabularies and isinstance(template, str):
+        known = _SAMPLE_SETS.get(template, direction)
+        if known is not None:
+            yield from known
+            return
     yield from _iter_expand(template, dict(vocabularies or {}), (),
                             direction=direction)
 
@@ -204,6 +275,14 @@ def _iter_expand(template: str,
     _check_direction(direction)
     if not isinstance(template, str):
         raise MalformedTemplate(f"template must be a string, got {type(template)!r}")
+    if not _GRAMMAR_CHAR_RE.search(template):
+        # A plain sentence (most lines an engine receives are already
+        # expanded samples) is its own sample set: no token to parse, so only
+        # the §4.1 whitespace rule and the §3.6 sample checks apply.
+        sentence = " ".join(template.split())
+        _check_sample(sentence, template, direction=direction)
+        yield sentence
+        return
     # §3.4: fold ``{{name}}`` first, so that every check sees one slot form.
     template = fold_double_braces(template)
     template = strip_type_prefixes(template)
