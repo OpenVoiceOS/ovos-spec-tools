@@ -156,8 +156,12 @@ reads a kept sample set too, but keeps none itself.
   vocabulary can change between calls.
 - A malformed template is not kept. It raises `MalformedTemplate` on every
   call.
-- The cache holds at most 100,000 samples, oldest template first out, and it
-  does not keep a template whose samples alone would fill a quarter of it.
+- A template whose expansion logs a §3.6 warning is not kept, so that every
+  call logs the warning.
+- The cache holds at most 100,000 samples and at most 16,000,000 characters
+  (each template and each sample), oldest template first out. It does not keep
+  a template whose samples are more than a quarter of the sample bound, or
+  whose characters are more than a quarter of the character bound.
 
 ## The input model
 
