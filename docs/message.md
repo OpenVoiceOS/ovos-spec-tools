@@ -167,8 +167,12 @@ is_valid_type(None)                          # False
 `deserialize` accepts `str` and `bytes`, and an already-parsed `dict`
 skips the JSON step. Text and bytes must be finite UTF-8 JSON: `NaN`,
 `Infinity`, `-Infinity`, a number that overflows to infinity, bytes that
-are not UTF-8 and a frame nested too deeply for the parser raise
-`MalformedMessage` (§6). A parsed `dict` is not checked for numbers.
+are not UTF-8 and a frame whose objects and arrays nest more than 100
+levels deep raise `MalformedMessage` (§6). The limit comes from RFC 8259
+§9 and counts the root object as level 1. It is the same on every Python
+interpreter, and a frame at or under it works with every method of
+`Message`. A parsed `dict` is not checked for numbers; it is checked for
+the same depth limit.
 
 ## A note on correlation
 

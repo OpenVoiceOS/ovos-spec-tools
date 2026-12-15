@@ -182,9 +182,12 @@ of their own subclass.
   bytes, or already-parsed dict. Raises `MalformedMessage` for a missing
   `type`, a `type` that breaks the OVOS-MSG-1 §2.1 syntax, and a `data`
   or `context` that is not an object. Also raises it for text or bytes
-  with a non-finite number, bytes that are not UTF-8 and a frame nested
-  too deeply for the parser. A parsed dict is not checked for numbers.
-  Ignores an unknown top-level key.
+  with a non-finite number, bytes that are not UTF-8 and a frame whose
+  objects and arrays nest more than 100 levels deep (RFC 8259 §9; the
+  root object counts as level 1, and a frame at or under the limit works
+  with every method of `Message`). A parsed dict is not checked for
+  numbers, but is checked for the same depth limit. Ignores an unknown
+  top-level key.
 
 ### `MalformedMessage`
 

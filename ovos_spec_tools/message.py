@@ -84,6 +84,32 @@ def _finite_float(text: str) -> float:
 _FINITE_DECODER = json.JSONDecoder(parse_constant=_reject_constant,
                                    parse_float=_finite_float)
 
+#: RFC 8259 §9 depth limit: containers (objects and arrays) nest at most this
+#: many levels deep. The root object counts as level 1. Real messages nest
+#: fewer than 20 levels. The limit is the same on every Python interpreter,
+#: and a frame at or under it works with every method of :class:`Message`.
+_MAX_NESTING_DEPTH = 100
+
+
+def _check_nesting(value: Any, error: type, what: str, section: str) -> None:
+    """Raise ``error`` when ``value`` nests containers deeper than ``_MAX_NESTING_DEPTH``.
+
+    The walk is iterative, so the check itself cannot raise ``RecursionError``.
+    """
+    limit = _MAX_NESTING_DEPTH
+    stack = [(value, 1)]
+    while stack:
+        node, depth = stack.pop()
+        if not isinstance(node, (dict, list, tuple)):
+            continue
+        if depth > limit:
+            raise error(f"{what} is nested too deeply ({section})")
+        children = node.values() if isinstance(node, dict) else node
+        next_depth = depth + 1
+        for child in children:
+            if isinstance(child, (dict, list, tuple)):
+                stack.append((child, next_depth))
+
 
 def _loads_finite(payload: Union[str, bytes, bytearray], error: type,
                   what: str, section: str) -> Any:
@@ -91,11 +117,16 @@ def _loads_finite(payload: Union[str, bytes, bytearray], error: type,
     try:
         if isinstance(payload, (bytes, bytearray)):
             payload = payload.decode("utf-8")
-        return _FINITE_DECODER.decode(payload)
+        obj = _FINITE_DECODER.decode(payload)
     except ValueError as exc:
         raise error(f"{what} is not valid JSON ({section}): {exc}") from exc
     except RecursionError as exc:
         raise error(f"{what} is nested too deeply ({section})") from exc
+    # A cheap upper bound: the number of container opens in the text bounds
+    # the parsed depth. Only a frame that may exceed the limit gets the walk.
+    if payload.count("[") + payload.count("{") > _MAX_NESTING_DEPTH:
+        _check_nesting(obj, error, what, section)
+    return obj
 
 
 class MalformedMessage(ValueError, AssertionError):
@@ -204,6 +235,11 @@ class Message:
         a number that overflows to infinity and bytes that are not UTF-8 are
         rejected. A parsed dict is not checked for numbers.
 
+        A frame whose containers nest more than 100 levels deep is
+        ``MalformedMessage`` on every Python interpreter (RFC 8259 §9). A
+        frame at or under the limit works with every method of ``Message``.
+        A parsed dict is checked for the same depth limit.
+
         Raises MalformedMessage for invalid JSON, a root that is not an object,
         a missing ``type``, a ``type`` that breaks the §2.1 syntax, or a ``data`` / ``context`` that is not an object
         (§7). An absent or null ``data`` / ``context`` is ``{}``. Unknown
@@ -216,6 +252,8 @@ class Message:
         if not isinstance(obj, dict):
             raise MalformedMessage(
                 "Message payload must be a JSON object (§2)")
+        if not isinstance(payload, (str, bytes, bytearray)):
+            _check_nesting(obj, MalformedMessage, "payload", "§6")
         if "type" not in obj:
             raise MalformedMessage("missing required key 'type' (§2)")
         if not is_valid_type(obj["type"]):

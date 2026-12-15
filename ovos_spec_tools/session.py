@@ -26,7 +26,12 @@ from copy import deepcopy
 from threading import RLock
 from typing import Any, Dict, List, Optional, Union
 
-from ovos_spec_tools.message import DEFAULT_SESSION_ID, _freeze, _loads_finite
+from ovos_spec_tools.message import (
+    DEFAULT_SESSION_ID,
+    _check_nesting,
+    _freeze,
+    _loads_finite,
+)
 
 __all__ = [
     "Session",
@@ -167,17 +172,22 @@ def parse_session_payload(
 
     Text and bytes must be finite JSON: ``NaN``, ``Infinity``, ``-Infinity``,
     a number that overflows to infinity and bytes that are not UTF-8 are
-    rejected. A parsed dict is not checked for numbers.
+    rejected. A payload whose containers nest more than 100 levels deep is
+    rejected on every interpreter (the same limit as ``Message.deserialize``).
+    A parsed dict is not checked for numbers.
 
     Raises MalformedSession for JSON that does not parse and for a root that
     is not an object.
     """
-    if isinstance(payload, (str, bytes, bytearray)):
+    textual = isinstance(payload, (str, bytes, bytearray))
+    if textual:
         payload = _loads_finite(payload, MalformedSession,
                                 "session payload", "§5")
     if not isinstance(payload, dict):
         raise MalformedSession(
             "session must be a JSON object (§2 / §5)")
+    if not textual:
+        _check_nesting(payload, MalformedSession, "session payload", "§5")
     return payload
 
 

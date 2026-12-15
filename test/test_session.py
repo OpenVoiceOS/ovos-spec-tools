@@ -1021,3 +1021,32 @@ class TestUnparsablePayload(unittest.TestCase):
                     except MalformedSession:
                         pass
         self.assertEqual(Session.deserialize('{"session_id":"s"}').session_id, "s")
+
+    def test_payload_over_limit_is_malformed(self):
+        """OVOS-SESSION-1 §5: the same depth limit as Message.deserialize."""
+        n = 900
+        wire = '{"session_id":"s","x":' + "[" * n + "]" * n + "}"
+        for payload in (wire, wire.encode()):
+            with self.subTest(kind=type(payload).__name__):
+                with self.assertRaisesRegex(MalformedSession, "nested too deeply"):
+                    parse_session_payload(payload)
+                with self.assertRaisesRegex(MalformedSession, "nested too deeply"):
+                    Session.deserialize(payload)
+
+    def test_payload_at_limit_round_trips(self):
+        from ovos_spec_tools import message as message_module
+        limit = message_module._MAX_NESTING_DEPTH
+        n = limit - 1  # root object (1) + n lists = limit
+        wire = '{"session_id":"s","x":' + "[" * n + "]" * n + "}"
+        parsed = parse_session_payload(wire)
+        self.assertEqual(parsed["session_id"], "s")
+        self.assertIsInstance(parsed["x"], list)
+
+    def test_deep_parsed_dict_is_malformed(self):
+        from ovos_spec_tools import message as message_module
+        limit = message_module._MAX_NESTING_DEPTH
+        deep = 1
+        for _ in range(limit):
+            deep = [deep]
+        with self.assertRaisesRegex(MalformedSession, "nested too deeply"):
+            parse_session_payload({"session_id": "s", "x": deep})
