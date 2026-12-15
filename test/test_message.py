@@ -755,6 +755,54 @@ class TestUnparsablePayload:
             parse_session_payload('{"session_id":"s"}')
 
 
+class TestNestingDepthLimit:
+    """OVOS-MSG-1 §6: one container-depth limit on every interpreter (RFC 8259 §9)."""
+
+    @staticmethod
+    def _frame(n):
+        # root object (depth 1) + data object (depth 2) + n lists
+        inner = "[" * n + "1" + "]" * n
+        return '{"type":"a.b","data":{"x":' + inner + '},"context":{}}'
+
+    def test_frame_over_limit_is_malformed(self):
+        """A frame deeper than the limit is MalformedMessage, not a late RecursionError."""
+        wire = self._frame(900)
+        for payload in (wire, wire.encode()):
+            with pytest.raises(MalformedMessage, match=r"nested too deeply \(§6\)"):
+                Message.deserialize(payload)
+
+    def test_frame_one_over_limit_is_malformed(self):
+        limit = message_module._MAX_NESTING_DEPTH
+        wire = self._frame(limit - 1)  # depth limit + 1
+        with pytest.raises(MalformedMessage, match="nested too deeply"):
+            Message.deserialize(wire)
+
+    def test_frame_at_limit_works_with_every_method(self):
+        limit = message_module._MAX_NESTING_DEPTH
+        wire = self._frame(limit - 2)  # depth = limit
+        for payload in (wire, wire.encode()):
+            m = Message.deserialize(payload)
+            assert m.msg_type == "a.b"
+            assert m.serialize().startswith('{"type": "a.b"')
+            assert m.as_dict["type"] == "a.b"
+            hash(m)
+            repr(m)
+            m.forward("a.c").serialize()
+            m.reply("a.c").serialize()
+
+    def test_deep_parsed_dict_is_malformed(self):
+        limit = message_module._MAX_NESTING_DEPTH
+        deep = 1
+        for _ in range(limit):
+            deep = [deep]
+        with pytest.raises(MalformedMessage, match="nested too deeply"):
+            Message.deserialize({"type": "a.b", "data": {"x": deep}})
+
+    def test_brackets_inside_strings_do_not_count_toward_depth(self):
+        wire = '{"type":"a.b","data":{"x":"' + "[" * 1000 + '"}}'
+        assert Message.deserialize(wire).data["x"] == "[" * 1000
+
+
 class TestWhitespaceAndBom:
     def test_surrounding_whitespace_is_accepted(self):
         assert Message.deserialize(' \n{"type":"a.b"}\t\n ').msg_type == "a.b"
