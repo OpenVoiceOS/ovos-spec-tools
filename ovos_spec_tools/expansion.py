@@ -52,6 +52,14 @@ __all__ = ["expand", "iter_expand", "fold_double_braces",
 
 _log = logging.getLogger(__name__)
 
+
+class _WarningCount(threading.local):
+    """Per-thread count of the §3.6 warnings logged, so that ``expand`` can tell whether a template warned."""
+    count = 0
+
+
+_warnings = _WarningCount()
+
 #: The five input-direction roles (OVOS-INTENT-1 §2): these are held to §2's
 #: normalized form, which forbids the grammar metacharacters as literal input.
 #: ``.required`` has the format of ``.blacklist`` (OVOS-INTENT-2 §4.5) and is
@@ -175,11 +183,16 @@ def expand(template: str,
     """
     if vocabularies or not isinstance(template, str):
         return _expand(template, dict(vocabularies or {}), (), direction=direction)
+    _check_direction(direction)
     known = _SAMPLE_SETS.get(template, direction)
     if known is not None:
         return list(known)
+    warned = _warnings.count
     samples = _expand(template, {}, (), direction=direction)
-    _SAMPLE_SETS.put(template, direction, samples)
+    if _warnings.count == warned:
+        # A template that logged a §3.6 warning is not kept, so that every
+        # call logs it.
+        _SAMPLE_SETS.put(template, direction, samples)
     return samples
 
 
@@ -191,14 +204,17 @@ class _SampleSetCache:
     expand it again. The sample set depends only on the template and the
     direction, so it is kept and handed out as a new list each time.
 
-    Bounded by the number of samples it holds, oldest first out. A template
-    that raised is not kept: it raises again, with the same message.
+    Bounded twice, oldest first out: by the number of samples it holds and by
+    the number of characters (each template and each sample). A template that
+    raised is not kept: it raises again, with the same message.
     """
 
-    def __init__(self, max_samples: int):
+    def __init__(self, max_samples: int, max_chars: int = 16_000_000):
         self.max_samples = max_samples
+        self.max_chars = max_chars
         self._sets: OrderedDict[tuple[str, str], tuple[str, ...]] = OrderedDict()
         self._held = 0
+        self._chars = 0
         self._lock = threading.Lock()
 
     def get(self, template: str, direction: str) -> tuple[str, ...] | None:
@@ -211,8 +227,9 @@ class _SampleSetCache:
             return samples
 
     def put(self, template: str, direction: str, samples: list[str]) -> None:
-        """Keep ``samples``, unless they alone would fill more than a quarter."""
-        if len(samples) > self.max_samples // 4:
+        """Keep ``samples``, unless they alone would fill more than a quarter of a bound."""
+        chars = len(template) + sum(map(len, samples))
+        if len(samples) > self.max_samples // 4 or chars > self.max_chars // 4:
             return
         key = (template, direction)
         with self._lock:
@@ -220,18 +237,22 @@ class _SampleSetCache:
                 return
             self._sets[key] = tuple(samples)
             self._held += len(samples)
-            while self._held > self.max_samples:
-                _, dropped = self._sets.popitem(last=False)
+            self._chars += chars
+            while self._held > self.max_samples or self._chars > self.max_chars:
+                (old, _), dropped = self._sets.popitem(last=False)
                 self._held -= len(dropped)
+                self._chars -= len(old) + sum(map(len, dropped))
 
     def clear(self) -> None:
         """Forget every kept sample set."""
         with self._lock:
             self._sets.clear()
             self._held = 0
+            self._chars = 0
 
 
-#: About 10 MB of short sentences at most.
+#: At most 100,000 samples and 16,000,000 characters (template keys and
+#: samples), about 16 to 64 MB of text depending on the script.
 _SAMPLE_SETS = _SampleSetCache(max_samples=100_000)
 
 
@@ -259,6 +280,7 @@ def iter_expand(template: str,
     sample set.
     """
     if not vocabularies and isinstance(template, str):
+        _check_direction(direction)
         known = _SAMPLE_SETS.get(template, direction)
         if known is not None:
             yield from known
@@ -330,6 +352,7 @@ def strip_type_prefixes(template: str) -> str:
             return match.group(0)
         slot_type, name = prefix.groups()
         if slot_type not in REGISTERED_TYPES:
+            _warnings.count += 1
             _log.warning(
                 "OVOS-INTENT-1 §3.6: unregistered type prefix %r on slot "
                 "{%s}; degrading to the untyped slot {%s}",
@@ -458,6 +481,7 @@ def _fold_single_branch_groups(template: str) -> str:
                     f"§3.6): its one branch is the empty string, so the "
                     f"group expresses no choice at all")
             else:
+                _warnings.count += 1
                 _log.warning(
                     "OVOS-INTENT-1 §3.6: single-branch group (%s) is "
                     "degenerate; treating as the bare branch %r", inner, inner)
