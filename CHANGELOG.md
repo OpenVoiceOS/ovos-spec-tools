@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.20.0a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.20.0a2) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.20.0a1...1.20.0a2)
+
+**Merged pull requests:**
+
+- perf: expand\(\) skips parsing a plain sentence and keeps the sample sets it built [\#240](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/240) ([goldyfruit](https://github.com/goldyfruit))
+
 ## [1.20.0a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.20.0a1) (2026-12-07)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.19.4a1...1.20.0a1)
@@ -377,10 +385,6 @@
 ## [1.10.3a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.10.3a1) (2026-09-03)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.10.2a1...1.10.3a1)
-
-**Merged pull requests:**
-
-- fix: bind the session returned by SessionManager.get to its message so forward carries mutations [\#121](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/121) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.10.2a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.10.2a1) (2026-09-03)
 
