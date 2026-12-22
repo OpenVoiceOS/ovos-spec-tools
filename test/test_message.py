@@ -76,6 +76,16 @@ class TestSerialization:
         assert isinstance(parsed, dict)
         assert set(parsed.keys()) == {"type", "data", "context"}
 
+    def test_serialize_escapes_lone_surrogates_for_utf8(self):
+        message = Message.deserialize(
+            r'{"type":"ovos.test","data":{"text":"한글 🎵\ud800"},'
+            r'"context":{"\udfff":"value"}}')
+        frame = message.serialize()
+        assert "한글 🎵" in frame
+        restored = Message.deserialize(frame.encode("utf-8"))
+        assert restored.data == message.data
+        assert restored.context == message.context
+
     def test_deserialize_ignores_unknown_top_level_keys(self):
         """§2: a consumer that receives a Message carrying top-level keys
         it does not know 'MUST NOT reject the Message on that ground

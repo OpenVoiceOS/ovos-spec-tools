@@ -188,11 +188,13 @@ class Message:
                 f"'type' {self.msg_type!r} violates OVOS-MSG-1 §2.1 syntax: "
                 "non-empty segments of ASCII letters, digits, '_' and '-', "
                 "joined by single '.' or ':'")
-        return json.dumps(
+        frame = json.dumps(
             {"type": self.msg_type,
              "data": self._to_jsonable(self.data),
              "context": self._to_jsonable(self.context)},
             ensure_ascii=False, allow_nan=False)
+        # Keep Unicode readable, escaping only surrogates that cannot cross a UTF-8 transport.
+        return frame.encode("utf-8", "backslashreplace").decode("utf-8")
 
     @classmethod
     def deserialize(cls,
