@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.20.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.20.1a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.20.0a2...1.20.1a1)
+
+**Merged pull requests:**
+
+- fix: the expand\(\) cache keeps the warnings, the direction check and a character bound [\#241](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/241) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.20.0a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.20.0a2) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.20.0a1...1.20.0a2)
@@ -377,10 +385,6 @@
 ## [1.10.4a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.10.4a1) (2026-09-04)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.10.3a1...1.10.4a1)
-
-**Merged pull requests:**
-
-- fix: public SessionManager.bind for the round session, warn on wrong-typed session\_id [\#123](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/123) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.10.3a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.10.3a1) (2026-09-03)
 
