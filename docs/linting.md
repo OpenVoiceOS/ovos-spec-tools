@@ -70,8 +70,12 @@ straight into a CI pipeline. With `--strict`, warnings fail the run too.
 - a language directory not named like a BCP-47 tag.
 
 - a language directory with no resource files.
-- a legacy file type (`.rx`, `.value`, `.list`, …), not one of the seven
+- a legacy file type (`.value`, `.list`, …), not one of the seven
   OVOS-INTENT-2 roles.
+- an `.rx` regex resource. See [Regex resources](#regex-resources).
+- an `.intent` file named like a second file of another intent (`_alt`,
+  `_alias`, `_extra`, `_2` to `_9`). This is project lint policy, not a spec
+  clause. See [File-name policy](#file-name-policy).
 - a `.blacklist` with no matching `.intent` to suppress.
 - a `.required` with no matching `.intent`. A `.required` pairs only with an
   `.intent` (OVOS-INTENT-2 §4.5). An `.entity` or a `{slot}` of the same base
@@ -160,7 +164,39 @@ Add a step that lints the locale folder of any skill you maintain:
 - run: ovos-spec-lint locale
 ```
 
-A malformed template now fails the build instead of failing a user's device.
+A malformed template fails the build instead of failing a user's device. The
+exit code is non-zero for an error only. A warning fails the run only with
+`--strict`.
+
+## Regex resources
+
+A `.rx` file is a warning. OVOS-INTENT-3 §4.4 states that "defining an intent
+with regular expressions is **recommended against**", and OVOS-INTENT-2
+defines no regex resource role. The slot that the regex captures belongs in an
+`.intent` template.
+
+```
+locale/en-US/location.rx: warning: regex resources are deprecated:
+OVOS-INTENT-3 §4.4 recommends against defining an intent with regular
+expressions; model the slot in an .intent file
+```
+
+## File-name policy
+
+An `.intent` file whose base name ends in `_alt`, `_alias`, `_extra` or `_2`
+to `_9` gets a warning. This is project lint policy, not a spec clause. Under
+OVOS-INTENT-2 §4.1 the base name is the intent name, so
+`create_alarm_alt.intent` is a conformant second intent. The policy keeps the
+phrasings of one intent in one file.
+
+```
+locale/en-US/create_alarm_alt.intent: warning: create_alarm_alt.intent looks
+like a second file for the intent 'create_alarm': fold its templates into
+create_alarm.intent. This is project lint policy, not a spec clause
+```
+
+The suffix list is closed. `set_alarm_recurring` is a distinct intent and
+gets no finding.
 
 ## Next
 

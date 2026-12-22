@@ -81,10 +81,10 @@ def test_duplicate_resource_is_an_error(tmp_path):
 def test_legacy_extension_is_a_warning(tmp_path):
     locale = tmp_path / "locale"
     _write(locale / "en-US" / "x.voc", "yes\n")
-    _write(locale / "en-US" / "old.rx", ".*\n")
+    _write(locale / "en-US" / "old.value", ".*\n")
     findings = lint_locale(locale)
     assert _errors(findings) == []
-    assert any(".rx" in f.message for f in _warnings(findings))
+    assert any(".value" in f.message for f in _warnings(findings))
 
 
 def test_blacklist_paired_with_intent_has_no_warning(tmp_path):
@@ -551,3 +551,44 @@ def test_output_direction_roles_equal_the_non_prompt_roles():
     """
     reaches_direction_line = set(ROLE_EXTENSIONS) - {PROMPT_ROLE}
     assert reaches_direction_line == set(INPUT_DIRECTION_ROLES) | {".dialog"}
+
+
+def test_rx_resource_is_a_warning_citing_the_recommendation(tmp_path):
+    locale = tmp_path / "locale"
+    _write(locale / "en-US" / "x.voc", "yes\n")
+    _write(locale / "en-US" / "old.rx", ".*\n")
+    findings = lint_locale(locale)
+    assert [(f.severity, f.message) for f in findings] == [(
+        WARNING,
+        "regex resources are deprecated: OVOS-INTENT-3 §4.4 recommends "
+        "against defining an intent with regular expressions; model the "
+        "slot in an .intent file")]
+
+
+def test_alt_intent_name_is_a_warning_marked_as_policy(tmp_path):
+    locale = tmp_path / "locale"
+    _write(locale / "en-US" / "create_alarm.intent", "create an alarm\n")
+    _write(locale / "en-US" / "create_alarm_alt.intent", "make an alarm\n")
+    findings = lint_locale(locale)
+    assert [(f.severity, f.message) for f in findings] == [(
+        WARNING,
+        "create_alarm_alt.intent looks like a second file for the intent "
+        "'create_alarm': fold its templates into create_alarm.intent. This "
+        "is project lint policy, not a spec clause")]
+
+
+def test_related_intent_name_is_not_flagged(tmp_path):
+    locale = tmp_path / "locale"
+    _write(locale / "en-US" / "set_alarm.intent", "set an alarm\n")
+    _write(locale / "en-US" / "set_alarm_recurring.intent", "set a daily alarm\n")
+    assert lint_locale(locale) == []
+
+
+def test_cli_exit_code_ignores_warnings(tmp_path, capsys):
+    locale = tmp_path / "locale"
+    _write(locale / "en-US" / "create_alarm.intent", "create an alarm\n")
+    _write(locale / "en-US" / "create_alarm_alt.intent", "make an alarm\n")
+    _write(locale / "en-US" / "old.rx", ".*\n")
+    assert main([str(locale)]) == 0
+    assert "0 error(s), 2 warning(s)" in capsys.readouterr().out
+    assert main([str(locale), "--strict"]) == 1
