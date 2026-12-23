@@ -53,24 +53,34 @@ str(SpecMessage.STOP)            # 'ovos.stop'  (StrEnum-like)
 
 Referencing `SpecMessage.SPEAK` instead of the bare string makes code
 self-documenting: a `SpecMessage` member is *provably* spec-defined. A bare
-string is visibly legacy or implementation-specific. Each member's owning
-spec section is cited in the source and in the table below.
+string is visibly legacy or implementation-specific. The source and the
+[spec traceability map](spec-traceability.md) cite the owning section of each
+member. The tables below show the main groups.
 
 | Group | Owning spec | Topics |
 |---|---|---|
-| Utterance lifecycle | OVOS-PIPELINE-1 §9 | `UTTERANCE` (§9.1), `SPEAK` (§9.6), `UTTERANCE_HANDLED` (§9.5), `UTTERANCE_CANCELLED` (§6.4), `INTENT_MATCHED` (§9.2), `INTENT_UNMATCHED` (§9.3) |
+| Utterance lifecycle | OVOS-PIPELINE-1 §9 | `UTTERANCE` (§9.1), `SPEAK` (§9.6), `UTTERANCE_HANDLED` (§9.5), `UTTERANCE_CANCELLED` (OVOS-TRANSFORM-1 §8.2), `INTENT_MATCHED` (§9.2), `INTENT_UNMATCHED` (§9.3), `POLICY_DENIED` (§9.7) |
 | Handler-lifecycle trio | OVOS-PIPELINE-1 §8 | `INTENT_HANDLER_START`, `INTENT_HANDLER_COMPLETE`, `INTENT_HANDLER_ERROR` |
-| Registration / management | OVOS-INTENT-4 §§5-8 | `INTENT_REGISTER_KEYWORD` (§5), `INTENT_REGISTER_TEMPLATE` (§6), `ENTITY_REGISTER` (§7), `INTENT_DEREGISTER` (§8.2), `ENTITY_DEREGISTER` (§8.3), `SKILL_DEREGISTER` (§8.4), `INTENT_ENABLE`/`INTENT_DISABLE` (§8.5) |
+| Registration / management | OVOS-INTENT-4 §§5-8 | `INTENT_REGISTER_KEYWORD` (§5), `INTENT_REGISTER_TEMPLATE` (§6), `ENTITY_REGISTER` (§7), `INTENT_DEREGISTER` (§8.2), `ENTITY_DEREGISTER` (§8.3), `SKILL_DEREGISTER` (§8.4), `INTENT_ENABLE`/`INTENT_DISABLE` (§8.5), `SKILL_LOADED` (§8.6) |
 
 | Group | Owning spec | Topics |
 |---|---|---|
-| Introspection | OVOS-INTENT-4 §10 | `INTENT_LIST`, `INTENT_LIST_RESPONSE`, `INTENT_DESCRIBE`, `INTENT_DESCRIBE_RESPONSE` |
+| Introspection | OVOS-INTENT-4 §10 | `INTENT_LIST`, `INTENT_LIST_RESPONSE`, `INTENT_DESCRIBE`, `INTENT_DESCRIBE_RESPONSE`, `SKILLS_LIST`, `SKILLS_LIST_RESPONSE` |
 | Stop cascade | OVOS-STOP-1 §4-§5 | `STOP_PING` (§4.2), `STOP_PONG` (§4.2), `STOP` (§5.3) |
-| Listener lifecycle | OVOS-AUDIO-IN-1 §6 | `LISTENER_RECORD_STARTED`, `LISTENER_RECORD_ENDED`, `LISTENER_SLEEP`, `LISTENER_AWOKEN` |
-| Mic / audio output | OVOS-AUDIO-1 §4.4, §5 | `MIC_LISTEN` (§4.4), `AUDIO_OUTPUT_STARTED` (§5.1), `AUDIO_OUTPUT_ENDED` (§5.2) |
+| Listener lifecycle | OVOS-AUDIO-IN-1 §5-§6 | `STT_FAILED` (§5), `LISTENER_RECORD_STARTED` (§6.1), `LISTENER_RECORD_ENDED` (§6.2), `LISTENER_SLEEP` (§6.3), `LISTENER_WAKE` (§6.4), `LISTENER_AWOKEN` (§6.4), `LISTENER_WAKEWORD` (§6.5) |
+| Mic / audio output | OVOS-AUDIO-1 §4.4, §5 | `MIC_LISTEN` (§4.4), `AUDIO_OUTPUT_STARTED` (§5.1), `AUDIO_OUTPUT_ENDED` (§5.2), `AUDIO_IS_SPEAKING` and `AUDIO_IS_SPEAKING_RESPONSE` (§5.3), `AUDIO_OUTPUT_VISEMES` (§5.4) |
+
+| Group | Owning spec | Topics |
+|---|---|---|
+| Common query | OVOS-COMMON-QUERY-1 §6-§7 | `COMMON_QUERY_PING`, `COMMON_QUERY_PONG`, `COMMON_QUERY_REQUEST`, `COMMON_QUERY_RESPONSE` |
+| Media player requests | OVOS-OCP-1 §4.2-§4.3 | `COMMON_PLAY_PLAY`, `COMMON_PLAY_SEARCH`, `COMMON_PLAY_SEARCH_START`, `COMMON_PLAY_SEARCH_END`, `COMMON_PLAY_ANNOUNCE`, and the controls such as `COMMON_PLAY_PAUSE`, `COMMON_PLAY_DUCK` and `COMMON_PLAY_SHUFFLE_SET` |
+| Media player state | OVOS-OCP-1 §4.4 | `COMMON_PLAY_PLAYER_STATE`, `COMMON_PLAY_MEDIA_STATE`, `COMMON_PLAY_TRACK_STATE`, and the queries `COMMON_PLAY_STATUS` (answer: `COMMON_PLAY_STATUS_RESPONSE`), `COMMON_PLAY_COLLECTION` (answer: `COMMON_PLAY_COLLECTION_RESPONSE`), `COMMON_PLAY_DISAMBIGUATION`, `COMMON_PLAY_LIKES` |
+| Agent tools | OVOS-TOOLS-1 §4-§5 | `PERSONA_TOOLS_DISCOVER`, `PERSONA_TOOLS_CALL`, `TOOLS_LIST`, `TOOLS_GET`, `TOOLS_INVOKE`, `TOOLS_RELOAD`, each with a `_RESPONSE` member |
+| Plugin installation | OVOS-INSTALL-1 §2, §4 | `PIP_INSTALL`, `PIP_UNINSTALL`, each with a `_COMPLETE` and a `_FAILED` member |
 
 The listener lifecycle signals live on the `ovos.listener.*` namespace
-(OVOS-AUDIO-IN-1 §6). The mic re-open flag and audio-output session signals
+(OVOS-AUDIO-IN-1 §6). `STT_FAILED` reports a capture with no usable
+transcription (§5). The mic re-open flag and audio-output session signals
 belong to the audio-output service (OVOS-AUDIO-1 §4.4, §5).
 
 ## `MIGRATION_MAP`: the rename map

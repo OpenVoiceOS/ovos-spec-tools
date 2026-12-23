@@ -64,6 +64,7 @@ moves the bus onto those topics.
 | `SpecMessage.INTENT_MATCHED` | OVOS-PIPELINE-1 | §9.2 |
 | `SpecMessage.INTENT_UNMATCHED` | OVOS-PIPELINE-1 | §9.3 |
 | `SpecMessage.INTENT_HANDLER_START` / `_COMPLETE` / `_ERROR` | OVOS-PIPELINE-1 | §8.1 |
+| `SpecMessage.POLICY_DENIED` | OVOS-PIPELINE-1 | §9.7 (OVOS-BRIDGE-1 §4.1 references it) |
 | `SpecMessage.INTENT_REGISTER_KEYWORD` | OVOS-INTENT-4 | §5 |
 | `SpecMessage.INTENT_REGISTER_TEMPLATE` | OVOS-INTENT-4 | §6 |
 | `SpecMessage.ENTITY_REGISTER` | OVOS-INTENT-4 | §7 |
@@ -71,29 +72,52 @@ moves the bus onto those topics.
 | `SpecMessage.ENTITY_DEREGISTER` | OVOS-INTENT-4 | §8.3 |
 | `SpecMessage.SKILL_DEREGISTER` | OVOS-INTENT-4 | §8.4 |
 | `SpecMessage.INTENT_ENABLE` / `INTENT_DISABLE` | OVOS-INTENT-4 | §8.5 |
+| `SpecMessage.SKILL_LOADED` | OVOS-INTENT-4 | §8.6 |
 | `SpecMessage.INTENT_LIST` / `_LIST_RESPONSE` | OVOS-INTENT-4 | §10.1 |
 | `SpecMessage.INTENT_DESCRIBE` / `_DESCRIBE_RESPONSE` | OVOS-INTENT-4 | §10.2 |
+| `SpecMessage.SKILLS_LIST` / `SKILLS_LIST_RESPONSE` | OVOS-INTENT-4 | §10.3 |
 | `SpecMessage.STOP_PING` / `STOP_PONG` | OVOS-STOP-1 | §4.2 |
 | `SpecMessage.STOP` | OVOS-STOP-1 | §5.3 |
 | `SpecMessage.LISTENER_RECORD_STARTED` / `_RECORD_ENDED` / `LISTENER_SLEEP` / `LISTENER_AWOKEN` | OVOS-AUDIO-IN-1 | §6.1 / §6.2 / §6.3 / §6.4 |
+| `SpecMessage.LISTENER_WAKE` / `LISTENER_WAKEWORD` | OVOS-AUDIO-IN-1 | §6.4 / §6.5 |
+| `SpecMessage.STT_FAILED` | OVOS-AUDIO-IN-1 | §5 |
 | `SpecMessage.SPEAK_B64` | OVOS-AUDIO-1 | §3.4 |
 | `SpecMessage.AUDIO_SPEECH` | OVOS-AUDIO-1 | §4.3 |
 | `SpecMessage.AUDIO_QUEUE` / `AUDIO_PLAY_SOUND` | OVOS-AUDIO-1 | §4.1 / §4.2 |
 | `SpecMessage.AUDIO_STOP` | OVOS-AUDIO-1 | §6 |
-| `SpecMessage.AUDIO_IS_SPEAKING` | OVOS-AUDIO-1 | §5.3 |
+| `SpecMessage.AUDIO_IS_SPEAKING` / `AUDIO_IS_SPEAKING_RESPONSE` | OVOS-AUDIO-1 | §5.3 |
 | `SpecMessage.AUDIO_OUTPUT_STARTED` / `_OUTPUT_ENDED` | OVOS-AUDIO-1 | §5.1 / §5.2 |
+| `SpecMessage.AUDIO_OUTPUT_VISEMES` | OVOS-AUDIO-1 | §5.4 |
 | `SpecMessage.MIC_LISTEN` | OVOS-AUDIO-1 | §4.4 |
+| `SpecMessage.SESSION_REJECTED` | OVOS-SESSION-1 | §2.5 |
 | `SpecMessage.CONVERSE_ACTIVE_LIST` / `_ACTIVE_LIST_RESPONSE` | OVOS-CONVERSE-1 | §6.1 |
+| `SpecMessage.CONVERSE_PING` / `CONVERSE_PONG` | OVOS-CONVERSE-1 | §6.2 |
 | `SpecMessage.PERSONA_QUERY` / `_ANSWER` | OVOS-PERSONA-1 | §8.5 (§11 bus surface) |
 | `SpecMessage.PERSONA_LIST` / `_LIST_RESPONSE` | OVOS-PERSONA-1 | §8.7 (§11) |
 | `SpecMessage.PERSONA_REGISTER` / `_DEREGISTER` | OVOS-PERSONA-1 | §9 (§11) |
 | `SpecMessage.PERSONA_ACTIVATED` / `_DISMISSED` | OVOS-PERSONA-1 | §11 |
 | `SpecMessage.FALLBACK_REGISTER` / `_DEREGISTER` | OVOS-FALLBACK-1 | §3.1 / §3.2 (§9 bus surface) |
+| `SpecMessage.FALLBACK_PING` / `FALLBACK_PONG` | OVOS-FALLBACK-1 | §6.1 (§9) |
 | `SpecMessage.COMMON_QUERY_PING` / `_PONG` | OVOS-COMMON-QUERY-1 | §6.1 / §6.2 (§13 bus surface) |
+| `SpecMessage.COMMON_QUERY_REQUEST` / `COMMON_QUERY_RESPONSE` | OVOS-COMMON-QUERY-1 | §7.1 (§13) |
 | `SpecMessage.TRANSFORMER_{AUDIO,UTTERANCE,METADATA,INTENT,DIALOG,TTS}_LIST` / `_LIST_RESPONSE` | OVOS-TRANSFORM-1 | §6 (six static query/response pairs) |
-| `SpecMessage.COMMON_PLAY_{PLAY,SEARCH}` | OVOS-OCP-1 | §4.2 |
+| `SpecMessage.COMMON_PLAY_{PLAY,SEARCH,SEARCH_START,SEARCH_END}` | OVOS-OCP-1 | §4.2 |
 | `SpecMessage.COMMON_PLAY_{PAUSE,RESUME,STOP,NEXT,PREVIOUS,SEEK}` | OVOS-OCP-1 | §4.3 |
+| `SpecMessage.COMMON_PLAY_{SHUFFLE,REPEAT}_{SET,UNSET,TOGGLE}` | OVOS-OCP-1 | §4.3 |
+| `SpecMessage.COMMON_PLAY_{DUCK,UNDUCK,CORK,UNCORK}` | OVOS-OCP-1 | §4.3 |
+| `SpecMessage.COMMON_PLAY_ANNOUNCE` | OVOS-OCP-1 | §4.3.1 |
 | `SpecMessage.COMMON_PLAY_{PLAYER,MEDIA,TRACK}_STATE` | OVOS-OCP-1 | §4.4 |
+| `SpecMessage.COMMON_PLAY_STATUS` / `COMMON_PLAY_STATUS_RESPONSE` | OVOS-OCP-1 | §4.4.1 |
+| `SpecMessage.COMMON_PLAY_{DISAMBIGUATION,LIKE,UNLIKE,LIKES}` | OVOS-OCP-1 | §4.4.2 |
+| `SpecMessage.COMMON_PLAY_COLLECTION` / `COMMON_PLAY_COLLECTION_RESPONSE` | OVOS-OCP-1 | §4.4.3 |
+| `SpecMessage.SCHEDULER_{SCHEDULE,CANCEL,GET,LIST}` / `SCHEDULER_{SCHEDULE,CANCEL,GET,LIST}_RESPONSE` | OVOS-SCHEDULER-1 | §4.1 |
+| `SpecMessage.SCHEDULER_MISSED` | OVOS-SCHEDULER-1 | §4.3 |
+| `SpecMessage.SCHEDULER_READY` | OVOS-SCHEDULER-1 | §5.4 |
+| `SpecMessage.PERSONA_TOOLS_DISCOVER` / `PERSONA_TOOLS_DISCOVER_RESPONSE` | OVOS-TOOLS-1 | §4.1 |
+| `SpecMessage.PERSONA_TOOLS_CALL` / `PERSONA_TOOLS_CALL_RESPONSE` | OVOS-TOOLS-1 | §4.2 |
+| `SpecMessage.TOOLS_{LIST,GET,INVOKE,RELOAD}` / `TOOLS_{LIST,GET,INVOKE,RELOAD}_RESPONSE` | OVOS-TOOLS-1 | §5 (each answer is the `response` derivation, §2) |
+| `SpecMessage.PIP_INSTALL` / `PIP_UNINSTALL` | OVOS-INSTALL-1 | §2.1 |
+| `SpecMessage.PIP_{INSTALL,UNINSTALL}_{COMPLETE,FAILED}` | OVOS-INSTALL-1 | §4.1 |
 | `MIGRATION_MAP` | (bridge) | encodes the renames defined by PIPELINE-1 §8/§9, INTENT-4 §8, STOP-1 §4/§5, AUDIO-IN-1 |
 | `SPEC_TO_LEGACY` | (bridge) | reverse of `MIGRATION_MAP` |
 | `migration_counterpart` | (bridge) | symmetric counterpart lookup |
@@ -241,14 +265,16 @@ rows whose "spec" column is not a numbered OVOS spec clause are:
 Everything else is a direct reference implementation of a cited OVOS-MSG-1,
 OVOS-SESSION-1, OVOS-SESSION-2, OVOS-INTENT-1, OVOS-INTENT-2, OVOS-INTENT-4,
 OVOS-PIPELINE-1, OVOS-STOP-1, OVOS-AUDIO-IN-1, OVOS-AUDIO-1, OVOS-CONVERSE-1,
-OVOS-PERSONA-1, OVOS-FALLBACK-1, OVOS-COMMON-QUERY-1, OVOS-TRANSFORM-1, or
-OVOS-OCP-1 clause.
+OVOS-PERSONA-1, OVOS-FALLBACK-1, OVOS-COMMON-QUERY-1, OVOS-TRANSFORM-1,
+OVOS-OCP-1, OVOS-SCHEDULER-1, OVOS-TOOLS-1, or OVOS-INSTALL-1 clause.
 
 `SpecMessage` is the static `ovos.*` topic vocabulary: it carries one member
 per spec-defined fixed-string topic and deliberately omits runtime-templated
 topics (MSG-1 §2.1.1: the `<skill_id>:…`, `<pipeline_id>…`, per-skill ping
 placeholders) and topics used by `ovos-bus-client` that no spec defines
 (`ovos.session.update_default`, `ovos.session.start`, `ovos.context.set`).
+OVOS-GUI-1 is the one exception. It is work in progress, so a topic that only
+it defines (`ovos.notification.*`) has no member.
 
 ---
 [← API reference](api-reference.md) · [Home](index.md) · [Next →](migration.md)
