@@ -8,7 +8,8 @@ that drops the mirrored copy on receive. No specification requires the dual
 emit: it is the policy of this migration tooling.
 
 A topic that is assembled at runtime (OVOS-MSG-1 §2.1.1), such as
-``<skill_id>:<intent_name>``, is not an enum member. ``ovos.session.start``,
+``<skill_id>:<intent_name>``, is not an enum member. ``ovos.notification.*``
+is not a member, because OVOS-GUI-1 is a draft. ``ovos.session.start``,
 ``ovos.session.update_default`` and ``ovos.context.set`` / ``.unset`` /
 ``.clear`` are not members either: no specification defines them (SESSION-2
 §1, OVOS-CONTEXT-1 §7).
@@ -53,6 +54,8 @@ class SpecMessage(str, Enum):
     INTENT_HANDLER_START = "ovos.intent.handler.start"      # §8.1 before invoke
     INTENT_HANDLER_COMPLETE = "ovos.intent.handler.complete"  # §8.1 normal return
     INTENT_HANDLER_ERROR = "ovos.intent.handler.error"       # §8.1 raised/timeout
+    #: §9.7 — a policy field denied something; the denying component → broadcast.
+    POLICY_DENIED = "ovos.policy.denied"
 
     # --- OVOS-INTENT-4 registration / management / introspection topics ---
     #: §5 — register a keyword intent (vocab descriptors inlined, §5.1/§5.2).
@@ -71,6 +74,8 @@ class SpecMessage(str, Enum):
     ENTITY_DEREGISTER = "ovos.entity.deregister"
     #: §8.4 — remove everything owned by a skill_id.
     SKILL_DEREGISTER = "ovos.skill.deregister"
+    #: §8.6 — a skill can receive dispatches; carries its capabilities; skill → broadcast.
+    SKILL_LOADED = "ovos.skill.loaded"
     #: §10.1 — query the orchestrator-owned manifest (observer→orchestrator).
     INTENT_LIST = "ovos.intent.list"
     #: §10.1 — the ``.response`` reply to ``ovos.intent.list`` (MSG-1 §5.3).
@@ -79,6 +84,10 @@ class SpecMessage(str, Enum):
     INTENT_DESCRIBE = "ovos.intent.describe"
     #: §10.2 — the ``.response`` reply to ``ovos.intent.describe`` (MSG-1 §5.3).
     INTENT_DESCRIBE_RESPONSE = "ovos.intent.describe.response"
+    #: §10.3 — query the loaded skills and their capabilities (observer→orchestrator).
+    SKILLS_LIST = "ovos.skills.list"
+    #: §10.3 — the ``.response`` reply to ``ovos.skills.list`` (MSG-1 §5.3).
+    SKILLS_LIST_RESPONSE = "ovos.skills.list.response"
 
     # --- OVOS-STOP-1 stop cascade topics ---
     #: §4.2 — broadcast stoppability query. The per-skill ``<skill_id>.stop.ping``
@@ -105,28 +114,39 @@ class SpecMessage(str, Enum):
     #: §6 — stop audio output: clear the scheduled queue and terminate playback;
     #: any → audio.
     AUDIO_STOP = "ovos.audio.stop"
-    #: §5.3 — query whether the audio output service is currently speaking; the
-    #: service answers ``{"speaking": bool}`` (§7 names no distinct response
-    #: topic, so the reply is ``reply``-derived, MSG-1 §5.2); any → audio.
+    #: §5.3 — query whether the audio output service is currently speaking;
+    #: any → audio.
     AUDIO_IS_SPEAKING = "ovos.audio.is_speaking"
+    #: §5.3 — the ``.response`` reply ``{"speaking": bool}`` (MSG-1 §5.3).
+    AUDIO_IS_SPEAKING_RESPONSE = "ovos.audio.is_speaking.response"
     #: §5.1 — playback session started (idle→active); audio-output → broadcast.
     AUDIO_OUTPUT_STARTED = "ovos.audio.output.started"
     #: §5.2 — playback session ended (queue empty, last item done); audio-output
     #: → broadcast.
     AUDIO_OUTPUT_ENDED = "ovos.audio.output.ended"
+    #: §5.4 — mouth shapes of the spoken item that begins playback; audio-output
+    #: → broadcast.
+    AUDIO_OUTPUT_VISEMES = "ovos.audio.output.visemes"
     #: §4.4 — re-open the mic after a ``listen: true`` item; audio-output →
     #: broadcast.
     MIC_LISTEN = "ovos.mic.listen"
 
-    # --- OVOS-AUDIO-IN-1 listener lifecycle signals (§6, mandated) ---
+    # --- OVOS-AUDIO-IN-1 failure and listener lifecycle signals (§5/§6, mandated) ---
+    #: §5 — a capture gave no usable transcription, so no ``UTTERANCE`` follows;
+    #: audio-input → broadcast.
+    STT_FAILED = "ovos.stt.failed"
     #: §6.1 — voice-command capture began; audio-input → broadcast.
     LISTENER_RECORD_STARTED = "ovos.listener.record.started"
     #: §6.2 — voice-command capture ended; audio-input → broadcast.
     LISTENER_RECORD_ENDED = "ovos.listener.record.ended"
     #: §6.3 — controller → audio-input: enter sleep mode and suspend capture.
     LISTENER_SLEEP = "ovos.listener.sleep"
+    #: §6.4 — controller → audio-input: leave sleep mode and resume capture.
+    LISTENER_WAKE = "ovos.listener.wake"
     #: §6.4 — left sleep mode (sleep→awake transition); audio-input → broadcast.
     LISTENER_AWOKEN = "ovos.listener.awoken"
+    #: §6.5 — a wake word triggered capture; audio-input → broadcast.
+    LISTENER_WAKEWORD = "ovos.listener.wakeword"
 
     # --- OVOS-SESSION-1/SESSION-2 session lifecycle topics ---
     # SESSION-2 §2.7 defines no topic that pushes a session to a participant.
@@ -180,14 +200,19 @@ class SpecMessage(str, Enum):
     FALLBACK_PONG = "ovos.fallback.pong"
 
     # --- OVOS-COMMON-QUERY-1 §13 bus surface ---
-    # The §7.1 ``<skill_id>:common_query`` / ``<skill_id>.common_query.response``
-    # and the §3/§10 ``<pipeline_id>:common_query`` dispatch are runtime-templated
-    # (MSG-1 §2.1.1) and so are NOT static enum members.
+    # The §3/§10 ``<pipeline_id>:common_query`` dispatch is runtime-templated
+    # (MSG-1 §2.1.1) and so is NOT a static enum member.
     #: §6.1 — the wants-to-answer poll broadcast; plugin → all skills.
     COMMON_QUERY_PING = "ovos.common_query.ping"
     #: §6.2 — a skill claims it can answer, ``reply``-derived (MSG-1 §5.2);
     #: skill → plugin.
     COMMON_QUERY_PONG = "ovos.common_query.pong"
+    #: §7.1 — full-answer request to the skill in ``data.skill_id``; plugin →
+    #: claiming skill.
+    COMMON_QUERY_REQUEST = "ovos.common_query.request"
+    #: §7.1 — full answer or decline, ``reply``-derived (MSG-1 §5.2); claiming
+    #: skill → plugin.
+    COMMON_QUERY_RESPONSE = "ovos.common_query.response"
 
     # --- OVOS-TRANSFORM-1 §6 introspection (broadcast query / scatter response) ---
     # Six concrete static query/response pairs (one per §3 transformer chain);
@@ -219,13 +244,18 @@ class SpecMessage(str, Enum):
     TRANSFORMER_TTS_LIST_RESPONSE = "ovos.transformer.tts.list.response"
 
     # --- OVOS-OCP-1 §4 Virtual Media Player bus surface ---
-    # The ``ovos.common_play.*`` prefix is reserved by OCP-1 §4.1. The inline
-    # ``…search.start`` / ``…search.end`` brackets (§4.2 prose) are not given
-    # their own normative Message rows, so they are flagged, not enumerated.
+    # The ``ovos.common_play.*`` prefix is reserved by OCP-1 §4.1. The §4.3.1
+    # ``ovos.common_play.{skill_id}.{verb}`` delegation is runtime-templated
+    # and so is NOT a static enum member. §4.4.2 names no answer topic for
+    # ``…disambiguation`` and ``…likes``.
     #: §4.2 — begin playback of a resolved result / queue.
     COMMON_PLAY_PLAY = "ovos.common_play.play"
     #: §4.2 — acquire candidate media for a phrase (pipeline discovery step).
     COMMON_PLAY_SEARCH = "ovos.common_play.search"
+    #: §4.2 — emitted before the search queries the providers.
+    COMMON_PLAY_SEARCH_START = "ovos.common_play.search.start"
+    #: §4.2 — emitted after the search results are aggregated.
+    COMMON_PLAY_SEARCH_END = "ovos.common_play.search.end"
     #: §4.3 — now-playing → PAUSED.
     COMMON_PLAY_PAUSE = "ovos.common_play.pause"
     #: §4.3 — now-playing → PLAYING.
@@ -238,12 +268,46 @@ class SpecMessage(str, Enum):
     COMMON_PLAY_PREVIOUS = "ovos.common_play.previous"
     #: §4.3 — move the position within now-playing.
     COMMON_PLAY_SEEK = "ovos.common_play.seek"
+    #: §4.3 — set, clear or flip the shuffle mode.
+    COMMON_PLAY_SHUFFLE_SET = "ovos.common_play.shuffle.set"
+    COMMON_PLAY_SHUFFLE_UNSET = "ovos.common_play.shuffle.unset"
+    COMMON_PLAY_SHUFFLE_TOGGLE = "ovos.common_play.shuffle.toggle"
+    #: §4.3 — set, clear or flip the loop mode; ``.set`` can carry ``mode``.
+    COMMON_PLAY_REPEAT_SET = "ovos.common_play.repeat.set"
+    COMMON_PLAY_REPEAT_UNSET = "ovos.common_play.repeat.unset"
+    COMMON_PLAY_REPEAT_TOGGLE = "ovos.common_play.repeat.toggle"
+    #: §4.3 — lower the output volume and stay in PLAYING.
+    COMMON_PLAY_DUCK = "ovos.common_play.duck"
+    #: §4.3 — restore the volume from before the duck.
+    COMMON_PLAY_UNDUCK = "ovos.common_play.unduck"
+    #: §4.3 — now-playing → PAUSED, remembered as a cork.
+    COMMON_PLAY_CORK = "ovos.common_play.cork"
+    #: §4.3 — resume only when a cork made the pause.
+    COMMON_PLAY_UNCORK = "ovos.common_play.uncork"
+    #: §4.3.1 — a skill that renders its own media joins the roster; skill → player.
+    COMMON_PLAY_ANNOUNCE = "ovos.common_play.announce"
     #: §4.4 — announce the §3.1 player-state value; player → broadcast.
     COMMON_PLAY_PLAYER_STATE = "ovos.common_play.player.state"
     #: §4.4 — announce the §3.2 media-state value; player → broadcast.
     COMMON_PLAY_MEDIA_STATE = "ovos.common_play.media.state"
     #: §4.4 — announce now-playing track transitions; player → broadcast.
     COMMON_PLAY_TRACK_STATE = "ovos.common_play.track.state"
+    #: §4.4.1 — query the player snapshot; any → player.
+    COMMON_PLAY_STATUS = "ovos.common_play.status"
+    #: §4.4.1 — the player snapshot; player → requester.
+    COMMON_PLAY_STATUS_RESPONSE = "ovos.common_play.status.response"
+    #: §4.4.2 — query the candidates that the queue was chosen from.
+    COMMON_PLAY_DISAMBIGUATION = "ovos.common_play.disambiguation"
+    #: §4.4.2 — add an entry to the "liked songs" collection.
+    COMMON_PLAY_LIKE = "ovos.common_play.like"
+    #: §4.4.2 — remove an entry from the "liked songs" collection.
+    COMMON_PLAY_UNLIKE = "ovos.common_play.unlike"
+    #: §4.4.2 — query the "liked songs" collection.
+    COMMON_PLAY_LIKES = "ovos.common_play.likes"
+    #: §4.4.3 — query a stored collection by name.
+    COMMON_PLAY_COLLECTION = "ovos.common_play.collection"
+    #: §4.4.3 — the entries of the named collection; player → requester.
+    COMMON_PLAY_COLLECTION_RESPONSE = "ovos.common_play.collection.response"
 
     # --- SCHEDULER-1 §4 event-scheduling bus surface ---
     #: §4.1 — schedule a future/recurring event; client → scheduler.
@@ -268,6 +332,43 @@ class SpecMessage(str, Enum):
     #: §4.3 — report a scheduled event that fired late/was missed; scheduler
     #: → broadcast.
     SCHEDULER_MISSED = "ovos.scheduler.missed"
+
+    # --- OVOS-TOOLS-1 agent tools bus surface ---
+    # §2: every answer is the ``response`` derivation of its request.
+    #: §4.1 — ask each toolbox host for its tools; any → broadcast.
+    PERSONA_TOOLS_DISCOVER = "ovos.persona.tools.discover"
+    #: §4.1 — the tools of one toolbox, one answer per toolbox.
+    PERSONA_TOOLS_DISCOVER_RESPONSE = "ovos.persona.tools.discover.response"
+    #: §4.2 — call one tool of the toolbox in ``data.toolbox_id``.
+    PERSONA_TOOLS_CALL = "ovos.persona.tools.call"
+    #: §4.2 — ``result`` or ``error`` of the call.
+    PERSONA_TOOLS_CALL_RESPONSE = "ovos.persona.tools.call.response"
+    #: §5 — list the tools of every toolbox; any → tool service.
+    TOOLS_LIST = "ovos.tools.list"
+    TOOLS_LIST_RESPONSE = "ovos.tools.list.response"
+    #: §5 — get one tool definition by name; any → tool service.
+    TOOLS_GET = "ovos.tools.get"
+    TOOLS_GET_RESPONSE = "ovos.tools.get.response"
+    #: §5 — run one tool by name; any → tool service.
+    TOOLS_INVOKE = "ovos.tools.invoke"
+    TOOLS_INVOKE_RESPONSE = "ovos.tools.invoke.response"
+    #: §5 — refresh every toolbox; any → tool service.
+    TOOLS_RELOAD = "ovos.tools.reload"
+    TOOLS_RELOAD_RESPONSE = "ovos.tools.reload.response"
+
+    # --- OVOS-INSTALL-1 plugin installation bus surface ---
+    #: §2.1 — install the named packages; client → installer.
+    PIP_INSTALL = "ovos.pip.install"
+    #: §4.1 — the installation succeeded, ``reply``-derived (MSG-1 §5.2).
+    PIP_INSTALL_COMPLETE = "ovos.pip.install.complete"
+    #: §4.1 — the installation failed; carries ``error`` (§4.2).
+    PIP_INSTALL_FAILED = "ovos.pip.install.failed"
+    #: §2.1 — uninstall the named packages; client → installer.
+    PIP_UNINSTALL = "ovos.pip.uninstall"
+    #: §4.1 — the removal succeeded, ``reply``-derived (MSG-1 §5.2).
+    PIP_UNINSTALL_COMPLETE = "ovos.pip.uninstall.complete"
+    #: §4.1 — the removal failed; carries ``error`` (§4.2).
+    PIP_UNINSTALL_FAILED = "ovos.pip.uninstall.failed"
 
 
 #: Legacy topic -> the :class:`SpecMessage` that replaces it. Most pairs carry

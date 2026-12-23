@@ -188,6 +188,7 @@ SPEC_STATIC_TOPICS = {
     "ovos.intent.handler.start": "PIPELINE-1 §8.1",
     "ovos.intent.handler.complete": "PIPELINE-1 §8.1",
     "ovos.intent.handler.error": "PIPELINE-1 §8.1",
+    "ovos.policy.denied": "PIPELINE-1 §9.7",
     # OVOS-TRANSFORM-1
     "ovos.utterance.cancelled": "TRANSFORM-1 §8.2",
     "ovos.transformer.audio.list": "TRANSFORM-1 §6",
@@ -215,6 +216,9 @@ SPEC_STATIC_TOPICS = {
     "ovos.intent.list.response": "INTENT-4 §10.1",
     "ovos.intent.describe": "INTENT-4 §10.2",
     "ovos.intent.describe.response": "INTENT-4 §10.2",
+    "ovos.skill.loaded": "INTENT-4 §8.6",
+    "ovos.skills.list": "INTENT-4 §10.3",
+    "ovos.skills.list.response": "INTENT-4 §10.3",
     # OVOS-STOP-1
     "ovos.stop.ping": "STOP-1 §4.2",
     "ovos.stop.pong": "STOP-1 §4.2",
@@ -229,11 +233,16 @@ SPEC_STATIC_TOPICS = {
     "ovos.audio.output.started": "AUDIO-1 §5.1",
     "ovos.audio.output.ended": "AUDIO-1 §5.2",
     "ovos.mic.listen": "AUDIO-1 §4.4",
+    "ovos.audio.is_speaking.response": "AUDIO-1 §5.3",
+    "ovos.audio.output.visemes": "AUDIO-1 §5.4",
     # OVOS-AUDIO-IN-1 (listener)
     "ovos.listener.record.started": "AUDIO-IN-1 §6.1",
     "ovos.listener.record.ended": "AUDIO-IN-1 §6.2",
     "ovos.listener.sleep": "AUDIO-IN-1 §6.3",
     "ovos.listener.awoken": "AUDIO-IN-1 §6.4",
+    "ovos.listener.wake": "AUDIO-IN-1 §6.4",
+    "ovos.listener.wakeword": "AUDIO-IN-1 §6.5",
+    "ovos.stt.failed": "AUDIO-IN-1 §5",
     # OVOS-SESSION-1/SESSION-2
     "ovos.session.rejected": "SESSION-1 §2.5",
     # OVOS-CONVERSE-1
@@ -258,6 +267,8 @@ SPEC_STATIC_TOPICS = {
     # OVOS-COMMON-QUERY-1 §13 bus surface
     "ovos.common_query.ping": "COMMON-QUERY-1 §6.1",
     "ovos.common_query.pong": "COMMON-QUERY-1 §6.2",
+    "ovos.common_query.request": "COMMON-QUERY-1 §7.1",
+    "ovos.common_query.response": "COMMON-QUERY-1 §7.1",
     # OVOS-OCP-1 §4 Virtual Media Player
     "ovos.common_play.play": "OCP-1 §4.2",
     "ovos.common_play.search": "OCP-1 §4.2",
@@ -270,6 +281,27 @@ SPEC_STATIC_TOPICS = {
     "ovos.common_play.player.state": "OCP-1 §4.4",
     "ovos.common_play.media.state": "OCP-1 §4.4",
     "ovos.common_play.track.state": "OCP-1 §4.4",
+    "ovos.common_play.search.start": "OCP-1 §4.2",
+    "ovos.common_play.search.end": "OCP-1 §4.2",
+    "ovos.common_play.shuffle.set": "OCP-1 §4.3",
+    "ovos.common_play.shuffle.unset": "OCP-1 §4.3",
+    "ovos.common_play.shuffle.toggle": "OCP-1 §4.3",
+    "ovos.common_play.repeat.set": "OCP-1 §4.3",
+    "ovos.common_play.repeat.unset": "OCP-1 §4.3",
+    "ovos.common_play.repeat.toggle": "OCP-1 §4.3",
+    "ovos.common_play.duck": "OCP-1 §4.3",
+    "ovos.common_play.unduck": "OCP-1 §4.3",
+    "ovos.common_play.cork": "OCP-1 §4.3",
+    "ovos.common_play.uncork": "OCP-1 §4.3",
+    "ovos.common_play.announce": "OCP-1 §4.3.1",
+    "ovos.common_play.status": "OCP-1 §4.4.1",
+    "ovos.common_play.status.response": "OCP-1 §4.4.1",
+    "ovos.common_play.disambiguation": "OCP-1 §4.4.2",
+    "ovos.common_play.like": "OCP-1 §4.4.2",
+    "ovos.common_play.unlike": "OCP-1 §4.4.2",
+    "ovos.common_play.likes": "OCP-1 §4.4.2",
+    "ovos.common_play.collection": "OCP-1 §4.4.3",
+    "ovos.common_play.collection.response": "OCP-1 §4.4.3",
     # OVOS-SCHEDULER-1 §4 event-scheduling bus surface
     "ovos.scheduler.schedule": "SCHEDULER-1 §4.1",
     "ovos.scheduler.schedule.response": "SCHEDULER-1 §4.1",
@@ -281,6 +313,26 @@ SPEC_STATIC_TOPICS = {
     "ovos.scheduler.list.response": "SCHEDULER-1 §4.1",
     "ovos.scheduler.ready": "SCHEDULER-1 §5.4",
     "ovos.scheduler.missed": "SCHEDULER-1 §4.3",
+    # OVOS-TOOLS-1 agent tools
+    "ovos.persona.tools.discover": "TOOLS-1 §4.1",
+    "ovos.persona.tools.discover.response": "TOOLS-1 §4.1",
+    "ovos.persona.tools.call": "TOOLS-1 §4.2",
+    "ovos.persona.tools.call.response": "TOOLS-1 §4.2",
+    "ovos.tools.list": "TOOLS-1 §5",
+    "ovos.tools.list.response": "TOOLS-1 §5",
+    "ovos.tools.get": "TOOLS-1 §5",
+    "ovos.tools.get.response": "TOOLS-1 §5",
+    "ovos.tools.invoke": "TOOLS-1 §5",
+    "ovos.tools.invoke.response": "TOOLS-1 §5",
+    "ovos.tools.reload": "TOOLS-1 §5",
+    "ovos.tools.reload.response": "TOOLS-1 §5",
+    # OVOS-INSTALL-1 plugin installation
+    "ovos.pip.install": "INSTALL-1 §2.1",
+    "ovos.pip.install.complete": "INSTALL-1 §4.1",
+    "ovos.pip.install.failed": "INSTALL-1 §4.1",
+    "ovos.pip.uninstall": "INSTALL-1 §2.1",
+    "ovos.pip.uninstall.complete": "INSTALL-1 §4.1",
+    "ovos.pip.uninstall.failed": "INSTALL-1 §4.1",
 }
 
 #: Topics ``ovos-bus-client`` uses that NO spec defines, so they MUST NOT be

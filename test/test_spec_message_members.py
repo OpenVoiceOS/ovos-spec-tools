@@ -66,7 +66,6 @@ MEMBERS = {
 }
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="ovos-spec-tools#249")
 @pytest.mark.parametrize("name, topic", MEMBERS.items())
 def test_static_spec_topic_has_a_member(name, topic):
     assert {m.name: m.value for m in SpecMessage}.get(name) == topic
