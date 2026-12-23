@@ -177,7 +177,9 @@ class TestSpecMessage(unittest.TestCase):
 #: spec topic (spec-only-ness). Runtime-templated topics (MSG-1 §2.1.1:
 #: ``<skill_id>:…`` / ``<pipeline_id>…`` / per-skill ping placeholders) are
 #: deliberately excluded, as are bus-client internals no spec defines
-#: (``ovos.session.update_default``, ``ovos.session.start``, ``ovos.context.*``).
+#: (``ovos.session.update_default``, ``ovos.session.start``, ``ovos.context.*``)
+#: and the topics that only OVOS-GUI-1 defines, which is work in progress
+#: (``ovos.notification.*``).
 SPEC_STATIC_TOPICS = {
     # OVOS-PIPELINE-1 §8/§9 utterance + intent layer
     "ovos.utterance.handle": "PIPELINE-1 §9.1",

@@ -8,8 +8,9 @@ that drops the mirrored copy on receive. No specification requires the dual
 emit: it is the policy of this migration tooling.
 
 A topic that is assembled at runtime (OVOS-MSG-1 §2.1.1), such as
-``<skill_id>:<intent_name>``, is not an enum member. ``ovos.notification.*``
-is not a member, because OVOS-GUI-1 is a draft. ``ovos.session.start``,
+``<skill_id>:<intent_name>``, is not an enum member. A topic that only
+OVOS-GUI-1 defines, such as ``ovos.notification.set``, is not a member while
+that specification is work in progress. ``ovos.session.start``,
 ``ovos.session.update_default`` and ``ovos.context.set`` / ``.unset`` /
 ``.clear`` are not members either: no specification defines them (SESSION-2
 §1, OVOS-CONTEXT-1 §7).
