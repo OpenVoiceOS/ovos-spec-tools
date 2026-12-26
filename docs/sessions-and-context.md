@@ -47,9 +47,10 @@ A field that is `None` or empty is not in the dictionary. A field is never `null
 
 - It drops an unknown key.
 - It logs a warning for a `null` value or a malformed field, omits that field, and keeps the others.
+- It gives no warning when it omits a `location` or a `response_mode` that is not a dictionary, or a malformed key of `location`.
 - It raises `MalformedSession` for a combination that the constructor refuses, such as `lang` inside `secondary_langs`.
 
-The constructor raises `MalformedSession` for a value of the wrong type. It drops a handler entry that has no `skill_id`. It raises for a `skill_id` that is not a string and for an `activated_at` that is not a finite number. An entry with no `activated_at` gets the current time.
+The constructor raises `MalformedSession` for a value of the wrong type. `location` and `response_mode` are exceptions: the constructor drops a value that is not a dictionary. It also drops a malformed key of `location`. It drops a handler entry that has no `skill_id`. It raises for a `skill_id` that is not a string and for an `activated_at` that is not a finite number. An entry with no `activated_at` gets the current time.
 
 ### Handler lists
 
@@ -83,7 +84,7 @@ It stores only the session `"default"`. A named session belongs to its client. I
 | `fold_inbound(message)` | takes an inbound message and returns the session to run it on |
 | `get(message=None)` | returns the session of a message and binds it to the message |
 | `bind(message, session)` | binds a session object to a message |
-| `update(session)` | writes changes of the default session to the store |
+| `update(sess)` | writes changes of the default session to the store |
 | `get_default_session()` | returns the stored default session |
 | `reset_default_session()` | replaces it with an empty one |
 

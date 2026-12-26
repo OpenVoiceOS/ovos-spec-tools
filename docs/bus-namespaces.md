@@ -136,7 +136,7 @@ A message is a mirror when all of these are true:
 - It has the same `data` and `context` as a message that the guard saw less than `window` seconds before.
 - That message had the counterpart topic, not the same topic.
 
-A repeat of one topic is not a mirror. The guard compares the payloads as they are. Thus, for a reshaped pair, it does not find the mirror, and the handler runs two times ([issue #248](https://github.com/OpenVoiceOS/ovos-spec-tools/issues/248)).
+A repeat of one topic is not a mirror. The guard compares the payloads as they are. Thus it does not find the mirror when the bridge changes the payload. The handler then runs two times for a `detach_intent`, `ovos.intent.deregister`, `ovos.intent.enable` or `ovos.intent.disable` message ([issue #248](https://github.com/OpenVoiceOS/ovos-spec-tools/issues/248)).
 
 ## Intent dispatch topics
 

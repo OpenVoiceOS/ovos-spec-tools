@@ -22,7 +22,7 @@ The path is a `locale/` directory, or one language directory. A directory whose 
 | `--strict` | warnings also make the exit code 1 |
 | `--spec-version {0,1,2,3,4}` | the target version, default 4 |
 
-Each finding is one line, `path: severity: message`, with `path:line` when the finding is about one line. The last line counts the findings. For a folder with an `old.rx` file and an empty `empty.voc` file in `en-US/`, the output is:
+Each finding is one line, `path: severity: message`. A pipe outside a group, and a sample with no required keyword, show `path:line`. Other findings about one template show the template at the end, as `[in: ...]`. The last line counts the findings. For a folder with an `old.rx` file and an empty `empty.voc` file in `en-US/`, the output is:
 
 ```
 locale/en-US/old.rx: warning: .rx is a legacy file type, not an OVOS-INTENT-2 resource role (OVOS-INTENT-2 §1)
@@ -89,7 +89,7 @@ for finding in findings:
 errors = [f for f in findings if f.severity == "error"]
 ```
 
-`lint_locale(path, spec_version=4)` returns a list of `Finding` objects. `line` is `None` when the finding is about the whole file.
+`lint_locale(path, spec_version=4)` returns a list of `Finding` objects. `line` is a number only for a pipe outside a group and for a sample with no required keyword. For each other finding it is `None`.
 
 `validate_required_slots` and `lint_required_slots` check a `required_slots` list against the templates: a slot that no template declares is an error. `validate_slot_types` and `lint_slot_types` do the same for `slot_types`. The command does not run these checks, because a locale folder holds no such lists.
 

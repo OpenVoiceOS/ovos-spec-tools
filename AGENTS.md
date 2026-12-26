@@ -30,7 +30,7 @@ python3 docs/check_examples.py
 
 - CI runs `test` with the `test` extra (`.github/workflows/build-tests.yml`).
 - `.github/workflows/lint.yml` runs ruff on pull requests.
-- `docs/check_examples.py` compares the tables of the docs with the source. No workflow runs it. Run it after a change to a public name, a signature, a topic or a session field.
+- `docs/check_examples.py` compares the tables, the stated defaults and the code names of the docs with the source. No workflow runs it. Run it after a change to a public name, a signature, a default, a topic or a session field, and after a docs edit.
 
 ## Rules that a test enforces
 

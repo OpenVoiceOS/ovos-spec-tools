@@ -77,7 +77,7 @@ expand("set the volume to {number:level}")
 
 The registered types are `number`, `duration`, `date`, `color`, `language`, `location` and `timezone`. The expander logs a warning for another type and reads the slot with no type. See [typed slots](intents.md#typed-slots) for the value of each type.
 
-A slot that is in every sample of an intent is a *required* slot. `derive_required_slots` finds these slots ([Locale resources](locale-resources.md#required-keywords-and-required-slots)).
+A skill can declare a slot as *required*. The intent then matches only when the slot has a value. `derive_required_slots` finds the slots that are in every sample ([Locale resources](locale-resources.md#required-keywords-and-required-slots)).
 
 ## Vocabulary references: `<name>`
 
@@ -99,7 +99,7 @@ inline_keywords("<turn_on> [the] {name}", {"turn_on": ["turn on", "switch on"]})
 # '(turn on|switch on) [the] {name}'
 ```
 
-This function does not check the template. A reference to an unknown vocabulary becomes plain text. With `max_values`, a larger vocabulary raises `MalformedTemplate`.
+This function does not check the template, but a loop of references raises `MalformedTemplate`. A reference to an unknown vocabulary becomes plain text. With no vocabularies, the function returns the template unchanged. With `max_values`, a larger vocabulary raises `MalformedTemplate`.
 
 ## The expansion steps
 

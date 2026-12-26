@@ -9,7 +9,7 @@ see: message.md
 
 This page answers one question: a request names a language, so which of the available languages fits best? OVOS asks it for locale folders, voices and speech models.
 
-The functions come from [linguatag](https://github.com/TigreGotico/linguatag), and `ovos_spec_tools.language` re-exports them. The linguatag README describes each rule. [OVOS-INTENT-2 §2.2](https://github.com/OpenVoiceOS/architecture/blob/dev/intent-2.md) suggests a fallback to the nearest language and does not require it.
+The functions come from [linguatag](https://github.com/TigreGotico/linguatag), and `ovos_spec_tools.language` re-exports them. The linguatag pages [Matching](https://github.com/TigreGotico/linguatag/blob/dev/docs/matching.md) and [Likely subtags and default regions](https://github.com/TigreGotico/linguatag/blob/dev/docs/likely-subtags.md) describe the rules. [OVOS-INTENT-2 §2.2](https://github.com/OpenVoiceOS/architecture/blob/dev/intent-2.md) suggests a fallback to the nearest language and does not require it.
 
 ## Standardize a tag
 

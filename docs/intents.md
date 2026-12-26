@@ -33,7 +33,7 @@ A keyword intent is malformed when it has no `require` and no `one_of` entry, or
 
 `open_intent_envelope(message)` reads an `Intent` from a registration message. It accepts the keys of the specification and the keys of the legacy format. It keeps only the vocabulary names.
 
-The classes have the same method names as the classes of `ovos-workshop`. They do not match utterances.
+`IntentBuilder` has the same method names as the `IntentBuilder` of `ovos-workshop`. The classes do not match utterances.
 
 ## Match a vocabulary file
 
@@ -49,8 +49,8 @@ This example needs the file `my-skill/locale/en-US/yes.voc`. A phrase must occur
 
 The `locale` argument is one of these:
 
-- a `locale/` directory. The library reads it one time for each process.
-- a list of directories in the order user, skill, core. With more than one, the first directory is read on each call.
+- a `locale/` directory. The library reads it one time and keeps the 32 directories that were used last.
+- a list of directories in the order user, skill, core. With more than one, the library reads all of them on each call. A list with one directory is the same as that directory.
 - a `LocaleResources`.
 
 Pass `exact=True` to match the whole utterance.

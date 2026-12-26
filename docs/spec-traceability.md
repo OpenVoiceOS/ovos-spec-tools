@@ -34,7 +34,7 @@ This page maps each name that `ovos_spec_tools` imports at the top level to the 
 | `strip_samples` | OVOS-INTENT-2 | §4.3 |
 | `required_keywords_reject` | OVOS-INTENT-2 | §4.5 |
 | `split_unspaced` | none | |
-| `MalformedResource` | OVOS-INTENT-2 | §3, §4 |
+| `MalformedResource` | OVOS-INTENT-2 | §2, §4.3, §4.4, §4.5, §5 |
 
 ## Dialog and prompts
 
@@ -82,7 +82,7 @@ This page maps each name that `ovos_spec_tools` imports at the top level to the 
 
 | Name | Spec | Section |
 | :--- | :--- | :--- |
-| `is_live` | OVOS-CONTEXT-1 | §4 |
+| `is_live` | OVOS-CONTEXT-1 | §2 |
 | `prune` | OVOS-CONTEXT-1 | §4 |
 | `decrement` | OVOS-CONTEXT-1 | §4 |
 | `resolve_key` | OVOS-CONTEXT-1 | §3.1 |
@@ -131,9 +131,9 @@ This page maps each name that `ovos_spec_tools` imports at the top level to the 
 | `lint_locale` | OVOS-INTENT-1, OVOS-INTENT-2 | INTENT-1 §3, INTENT-2 §2, §4 |
 | `Finding` | none | |
 | `declared_slots` | OVOS-INTENT-3 | §5 |
-| `derive_required_slots` | OVOS-INTENT-3 | §5.3 |
-| `validate_required_slots` | OVOS-INTENT-4 | §6.2 |
-| `lint_required_slots` | OVOS-INTENT-4 | §6.2 |
+| `derive_required_slots` | none | |
+| `validate_required_slots` | OVOS-INTENT-3, OVOS-INTENT-4 | INTENT-3 §5.3, INTENT-4 §6.3 |
+| `lint_required_slots` | OVOS-INTENT-3, OVOS-INTENT-4 | INTENT-3 §5.3, INTENT-4 §6.3 |
 | `declared_slot_types` | OVOS-INTENT-1 | §5.6 |
 | `validate_slot_types` | OVOS-INTENT-4 | §6 |
 | `lint_slot_types` | OVOS-INTENT-4 | §6 |

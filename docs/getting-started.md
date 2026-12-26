@@ -9,7 +9,7 @@ see: templates.md
 
 This page shows one short use of each part of the library. Each part has its own page with the details.
 
-OVOS skills ship plain text files in a `locale/` folder: sentence templates, vocabularies and spoken phrases, one directory for each language. This library reads and writes those formats as the OVOS specifications define them.
+OVOS skills ship plain text files in a `locale/` folder: sentence templates, vocabularies and spoken phrases, one directory for each language. This library reads those formats as the OVOS specifications define them.
 
 ## Install
 

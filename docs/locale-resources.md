@@ -75,7 +75,7 @@ required_keywords_reject("when was einstein born", keywords)   # True
 
 An empty keyword list never rejects. A missing file raises `FileNotFoundError`, and then the intent has no keyword rule.
 
-Required *slots* need no file. A slot is required when it is in every sample of the intent. `derive_required_slots` computes this set:
+Required *slots* need no file. The skill declares them with the intent handler. An intent with no declaration has no required slots. `derive_required_slots` gives the slots that are in every sample. A skill can declare such a slot as required and lose no template:
 
 ```python
 from ovos_spec_tools import derive_required_slots
@@ -127,7 +127,7 @@ A `<name>` reference in an `.intent` reads the `.voc` files of the same language
 
 ## Override order
 
-Three folders can hold a resource. The first match wins, and it replaces the whole file of a lower level:
+Three folders can hold a resource. The first match wins, and it replaces the whole file of a lower level. `vocabulary_keywords` and `entity_keywords` are the exception: they give the lines of the files at all levels. The order is:
 
 1. `user_locale`: the files of one user.
 2. `skill_locale`: the files of the skill.
@@ -145,7 +145,7 @@ The library has no default paths. The caller gives each folder.
 
 ## Cache and snapshot
 
-The constructor reads the skill and core folders one time and keeps their content in memory. To see a change in these folders, make a new object. A file that the constructor cannot read does not stop the constructor. The error comes when you ask for that resource.
+The constructor reads the skill and core folders one time and keeps their content in memory. To see a change in these folders, make a new object. A file that the constructor cannot read does not stop the constructor. The error comes when you ask for that resource. An unreadable `.voc` also stops the load of each `.intent` and slot-free file of its language, because these files can refer to it. With no user folder, an `.intent` or slot-free file that raises `OSError` also stops the first load of its language.
 
 The user folder is live. The loader reads it on each call.
 
@@ -170,7 +170,7 @@ Two constructor arguments control this:
 
 ## Match text without a loader
 
-These functions are the tools of `voc_match`:
+`voc_match`, `remove_voc` and the keyword methods use these functions. You can also call them yourself:
 
 | Function | Does |
 | :--- | :--- |
