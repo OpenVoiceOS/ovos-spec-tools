@@ -1,53 +1,79 @@
-# ovos-intent-primitives
+# ovos-spec-tools
+<!-- agent-hint
+covers: what ovos-spec-tools is, how to install it, and where each topic is documented
+source: pyproject.toml, ovos_spec_tools/__init__.py, ovos_spec_tools/lint.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
 
-Reference implementation of the OVOS intent specifications — the low-level,
-dependency-light primitives that the [formal
-specifications](https://github.com/OpenVoiceOS/formal-specifications) describe.
+`ovos-spec-tools` is the reference implementation of the [OVOS specifications](https://github.com/OpenVoiceOS/architecture). It is a Python library with one command, `ovos-spec-lint`.
 
-OVOS components reimplement template expansion and resource loading in several
-places, and the copies drift. This package is the single conformant
-implementation those components — and any third-party tool — can depend on.
+The library does these tasks:
 
-## Status
-
-| Primitive | Spec | State |
-|-----------|------|-------|
-| Sentence template expander | OVOS-INTENT-1 v2 | available |
-| Locale resource loader | OVOS-INTENT-2 | planned |
-| Dialog renderer | OVOS-INTENT-2 §4.2 | planned |
-
-## The expander
-
-`expand()` turns a sentence template into its **sample set** — the finite set
-of sentences it denotes (OVOS-INTENT-1 §4). It resolves `(a|b)` alternatives,
-`[x]` optionals, and `<name>` inline vocabulary references; named `{name}`
-slots are opaque and carried through unchanged.
-
-```python
-from ovos_intent_primitives import expand
-
-expand("(turn|switch) [the] (light|fan)")
-# ['turn the light', 'turn the fan', 'turn light', 'turn fan',
-#  'switch the light', 'switch the fan', 'switch light', 'switch fan']
-
-expand("<greeting> {name}", {"greeting": ["hello", "hi"]})
-# ['hello {name}', 'hi {name}']
-```
-
-A template that violates OVOS-INTENT-1 §3.6 — unbalanced metacharacters, a
-single-branch group, an empty sample, a slot-only template, adjacent slots, a
-repeated slot name, or an undefined or cyclic vocabulary reference — raises
-`MalformedTemplate`.
-
-Input is assumed already ASR-normalized (OVOS-INTENT-1 §2): lowercase,
-single-spaced, alphanumeric. This package expands; it does not normalize.
+- It expands sentence templates.
+- It loads `locale/` folders and renders dialogs and prompts.
+- It matches language tags.
+- It gives the bus message envelope, the session carrier and the intent context helpers.
+- It defines keyword intents and the `ovos.*` topic names.
 
 ## Install
 
 ```bash
-pip install ovos-intent-primitives
+uv pip install --prerelease=allow ovos-spec-tools
 ```
+
+PyPI holds only prerelease versions of this package and of its dependency `linguatag`. The `--prerelease=allow` flag tells `uv` to accept them.
+
+## Quickstart
+
+```python
+from ovos_spec_tools import Message, closest_lang, expand
+
+print(sorted(expand("(turn|switch) [the] (light|fan)")))
+print(closest_lang("en-AU", ["pt-BR", "en-US"]))
+
+request = Message("ovos.intent.list", {}, {"source": "cli", "destination": "core"})
+reply = request.response({"intents": []})
+print(reply.msg_type)
+print(reply.context)
+```
+
+```text
+['switch fan', 'switch light', 'switch the fan', 'switch the light', 'turn fan', 'turn light', 'turn the fan', 'turn the light']
+en-US
+ovos.intent.list.response
+{'source': 'core', 'destination': 'cli'}
+```
+
+To check the files of a `locale/` folder:
+
+```bash
+ovos-spec-lint my-skill/locale
+```
+
+The command exits with 1 when it finds an error. Add `--strict` to fail on warnings too.
+
+## Documentation
+
+All pages are in reading order in [docs/index.md](docs/index.md). Example scripts are in [examples/](examples).
+
+| Page | What you get there |
+| :--- | :--- |
+| [Getting started](docs/getting-started.md) | A first use of each part of the library |
+| [Sentence templates](docs/templates.md) | The template grammar and `expand` |
+| [Locale resources](docs/locale-resources.md) | The `locale/` folder and `LocaleResources` |
+| [Language matching](docs/language-matching.md) | How language tags are compared |
+| [Linting](docs/linting.md) | What `ovos-spec-lint` checks |
+| [API reference](docs/api-reference.md) | Each public name and its signature |
+| [OVOS technical manual](https://openvoiceos.github.io/beta-technical-manual/spec-tools-lib/) | How this library fits in the OVOS stack |
+
+## Credits
+
+Developed by [TigreGótico](https://tigregotico.pt) for [OpenVoiceOS](https://openvoiceos.org). Funded through the [NGI0 Commons Fund](https://nlnet.nl/commonsfund), a fund of [NLnet](https://nlnet.nl) with financial support from the European Commission's [Next Generation Internet](https://ngi.eu) programme, under grant agreement No [101135429](https://cordis.europa.eu/project/id/101135429).
+
+[![NGI0 Commons Fund](./ngi.png)](https://nlnet.nl/project/OpenVoiceOS)
 
 ## License
 
-Apache 2.0
+Apache 2.0. See [LICENSE.md](LICENSE.md).
