@@ -103,12 +103,12 @@ assert Message.deserialize(wire) == message
 - text that is not valid JSON
 - bytes that are not UTF-8
 - `NaN`, `Infinity` or a number that is too large
-- a frame that nests too deeply for the parser
+- a frame whose objects and arrays nest more than 100 levels deep (RFC 8259 §9; the root object counts as level 1, and a frame at or under the limit works with every method of `Message`)
 - a root that is not an object
 - a missing `type`, or a `type` that breaks the syntax
 - a `data` or `context` that is not an object. An absent or `null` value is accepted, and it becomes an empty dictionary.
 
-It ignores unknown keys at the top level. It does not check the numbers of a dictionary that you give. `MalformedMessage` is a `ValueError` and also an `AssertionError`.
+It ignores unknown keys at the top level. It does not check the numbers of a dictionary that you give; it checks the same depth limit on it. `MalformedMessage` is a `ValueError` and also an `AssertionError`.
 
 ## Topic syntax
 
