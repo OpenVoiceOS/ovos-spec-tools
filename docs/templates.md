@@ -119,7 +119,7 @@ A template with none of the characters `( ) [ ] { } < > |` is a plain sentence. 
 
 - A template that uses `vocabularies` is expanded on each call.
 - A template that raises or logs a warning is not kept.
-- The cache holds at most 100,000 samples and 16,000,000 characters. The template that was used least recently goes out first.
+- The cache holds at most 100,000 samples and 16,000,000 characters. When it is full, the template with the longest time since its last use goes out first.
 - A template whose samples are more than a quarter of one of these limits is not kept.
 
 ## Input and output direction
