@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.20.1a2](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.20.1a2) (2026-12-26)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.20.1a1...1.20.1a2)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#251](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/251) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.20.1a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.20.1a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.20.0a2...1.20.1a1)
@@ -377,10 +385,6 @@
 ## [1.10.5a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.10.5a1) (2026-09-04)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-spec-tools/compare/1.10.4a1...1.10.5a1)
-
-**Merged pull requests:**
-
-- fix: register session.location \(OVOS-SESSION-1 §3.5\) in the field registry [\#125](https://github.com/OpenVoiceOS/ovos-spec-tools/pull/125) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [1.10.4a1](https://github.com/OpenVoiceOS/ovos-spec-tools/tree/1.10.4a1) (2026-09-04)
 
