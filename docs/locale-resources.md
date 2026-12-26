@@ -123,7 +123,7 @@ A `<name>` reference in an `.intent` reads the `.voc` files of the same language
 - Two files with one name and extension in one language tree raise `MalformedResource`.
 - A slot in an `.entity`, `.voc`, `.blacklist` or `.required` file raises `MalformedResource`.
 - A malformed template raises `MalformedTemplate`.
-- A line with a `|` outside a group is skipped with a warning. When no line is left, the loader raises `MalformedResource`.
+- A line with a `|` outside a group is skipped with a warning. When no line is left, the loader raises `MalformedResource`. A `<name>` reference is different. When the `.voc` that it reads holds such a line, the load of the file with the reference raises `MalformedTemplate`.
 
 ## Override order
 

@@ -140,7 +140,7 @@ See [Sessions and intent context](sessions-and-context.md).
 | `Session.set_response_mode` | `set_response_mode(skill_id, expires_at)` | opens an answer window |
 | `Session.clear_response_mode` | `clear_response_mode(skill_id=None)` | closes it |
 | `MalformedSession` | `class MalformedSession(ValueError)` | a session value has the wrong shape |
-| `SESSION1_OWNED_FIELDS` | `frozenset` | the field names that SESSION-1 owns |
+| `SESSION1_OWNED_FIELDS` | `frozenset` | the field names that SESSION-1 owns, and `site_id` |
 | `SESSION1_REGISTERED_FIELDS` | `frozenset` | all field names of `Session` |
 | `DEFAULT_CONVERSE_HANDLERS_CAP` | `64` | the limit of the converse list |
 

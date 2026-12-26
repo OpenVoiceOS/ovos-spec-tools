@@ -83,7 +83,7 @@ closest_lang("yue", ["zh-CN"])      # None
 
 ## Voice and model names
 
-A string that is not a language tag is measured as its longest part that is a tag:
+A string that is not a language tag is measured as its longest leading part that is a tag:
 
 ```python
 lang_distance("en_GB-alan-low", "en-GB")       # 0

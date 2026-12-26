@@ -32,7 +32,7 @@ Two messages are equal when their type, data and context are equal. A message ha
 ## Routing keys
 
 - `context["source"]` names the producer.
-- `context["destination"]` names one receiver, or a list of receivers. When it is absent or empty, the message is a broadcast.
+- `context["destination"]` names one receiver. When it is absent or empty, the message is a broadcast. The specification has no list form. To reach some receivers, send one message to each. The library accepts a list, because some components send one.
 
 The library does not interpret these values.
 

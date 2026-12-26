@@ -24,7 +24,8 @@ A field that is `None` or empty is not in the dictionary. A field is never `null
 
 | Fields | Spec | Hold |
 | :--- | :--- | :--- |
-| `session_id`, `site_id` | SESSION-1 | the conversation and the place |
+| `session_id` | SESSION-1 | the conversation |
+| `site_id` | BRIDGE-1 | the place |
 | `lang`, `secondary_langs`, `output_lang` | SESSION-1 | the languages of the user |
 | `stt_lang`, `request_lang`, `detected_lang` | SESSION-1 | the language signals of one utterance |
 | `location` | SESSION-1 | `lat`, `lon` and `tz` |
@@ -124,7 +125,7 @@ The steps of one match are:
 1. Call `prune(intent_context)`. It removes each entry that has expired or has no turns left.
 2. Offer values to the matcher with `context_slot_candidates`.
 3. Test `requires_context` and `excludes_context` with `gate_satisfied`.
-4. After the match, call `decrement(intent_context, only_keys=...)` with the keys from the prune. An entry that was added during the dispatch then keeps its turns.
+4. After the match round, call `decrement(intent_context, only_keys=...)` with the keys that were left after the prune. Do this also when no intent matched. An entry that was added during the dispatch then keeps its turns.
 
 | Function | Does |
 | :--- | :--- |

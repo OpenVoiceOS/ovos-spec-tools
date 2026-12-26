@@ -31,7 +31,7 @@ print(intent.to_keyword_payload("weather.skill"))
 
 A keyword intent is malformed when it has no `require` and no `one_of` entry, or when one vocabulary has two roles. `build` and `to_keyword_payload` log a warning and continue. `Intent.validate` raises `MalformedIntent`.
 
-`open_intent_envelope(message)` reads an `Intent` from a registration message. It accepts the keys of the specification and the keys of the legacy format. It keeps only the vocabulary names.
+`open_intent_envelope(message)` reads an `Intent` from a registration message. It accepts the keys of the specification and the keys of the legacy format. From a vocabulary of the specification format, it keeps the name and drops the samples.
 
 `IntentBuilder` has the same method names as the `IntentBuilder` of `ovos-workshop`. The classes do not match utterances.
 
