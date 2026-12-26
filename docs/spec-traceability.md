@@ -33,7 +33,7 @@ This page maps each name that `ovos_spec_tools` imports at the top level to the 
 | `utterance_contains` | OVOS-INTENT-2 | §4.3 |
 | `strip_samples` | OVOS-INTENT-2 | §4.3 |
 | `required_keywords_reject` | OVOS-INTENT-2 | §4.5 |
-| `split_unspaced` | none | |
+| `split_unspaced` | OVOS-INTENT-2 | §4.3 |
 | `MalformedResource` | OVOS-INTENT-2 | §2, §4.3, §4.4, §4.5, §5 |
 
 ## Dialog and prompts

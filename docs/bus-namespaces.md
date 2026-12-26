@@ -117,7 +117,7 @@ translator.translate_payload("ovos.intent.deregister", "detach_intent",
 | `emit_legacy` | `True` | an `ovos.*` topic also goes out on its legacy name |
 | `window` | `1.0` | seconds in which a second copy counts as the mirror |
 
-`is_migrated(topic)` tests if a topic is part of the map. `has_mirror(topic)` also counts intent topics.
+`is_migrated(topic)` tests if a topic is part of the map or is a targeted stop, `<skill_id>:stop`. `has_mirror(topic)` also counts intent topics.
 
 ### The mirror guard
 

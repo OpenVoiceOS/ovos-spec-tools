@@ -211,7 +211,7 @@ See [Bus topics and the legacy bridge](bus-namespaces.md).
 | `NamespaceTranslator` | `NamespaceTranslator(modernize=True, emit_legacy=True, window=1.0)` | the rules of the bridge |
 | `NamespaceTranslator.counterpart_topics` | `counterpart_topics(msg_type)` | the other topics to send |
 | `NamespaceTranslator.translate_payload` | `translate_payload(from_topic, to_topic, data)` | reshapes a payload |
-| `NamespaceTranslator.is_migrated` | `is_migrated(topic)` | tests the legacy map |
+| `NamespaceTranslator.is_migrated` | `is_migrated(topic)` | tests the legacy map and `<skill_id>:stop` |
 | `NamespaceTranslator.has_mirror` | `has_mirror(topic)` | tests the map and intent topics |
 | `NamespaceTranslator.new_mirror_guard` | `new_mirror_guard(clock=None)` | gives a mirror test for one handler |
 | `is_intent_topic` | `is_intent_topic(msg_type)` | tests for `<skill_id>:<intent_name>` |

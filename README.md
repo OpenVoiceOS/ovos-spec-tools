@@ -23,7 +23,7 @@ The library does these tasks:
 uv pip install --prerelease=allow ovos-spec-tools
 ```
 
-PyPI holds only prerelease versions of this package and of its dependency `linguatag`, so the `--prerelease=allow` flag is necessary.
+PyPI holds only prerelease versions of this package and of its dependency `linguatag`. The `--prerelease=allow` flag tells `uv` to accept them.
 
 ## Quickstart
 

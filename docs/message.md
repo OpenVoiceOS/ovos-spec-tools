@@ -82,7 +82,7 @@ The method logs a warning for a topic that ends in `.response` or holds `:`. The
 When the message has a session, or has a session object bound to it, the derived message gets the live state from [`SessionManager`](sessions-and-context.md#sessionmanager):
 
 - For the default session, it gets the stored default session.
-- For a named session that is bound to the source message, it gets that object.
+- For a named session that is bound to the source message, it gets a dictionary with the state of that session object.
 - For a named session that is not bound, the copy does not change.
 
 A `session` that you give in the `context` argument of `reply` or `response` stays as you gave it.
@@ -106,7 +106,7 @@ assert Message.deserialize(wire) == message
 - a frame that nests too deeply for the parser
 - a root that is not an object
 - a missing `type`, or a `type` that breaks the syntax
-- a `data` or `context` that is not an object
+- a `data` or `context` that is not an object. An absent or `null` value is accepted, and it becomes an empty dictionary.
 
 It ignores unknown keys at the top level. It does not check the numbers of a dictionary that you give. `MalformedMessage` is a `ValueError` and also an `AssertionError`.
 

@@ -17,7 +17,7 @@ OVOS skills ship plain text files in a `locale/` folder: sentence templates, voc
 uv pip install --prerelease=allow ovos-spec-tools
 ```
 
-PyPI holds only prerelease versions, so the flag is necessary. The one runtime dependency is `linguatag`. The `langcodes` extra installs nothing more: it exists so that a pin on `ovos-spec-tools[langcodes]` still resolves.
+PyPI holds only prerelease versions, and the flag tells `uv` to accept them. The one runtime dependency is `linguatag`. The `langcodes` extra installs nothing more: it exists so that a pin on `ovos-spec-tools[langcodes]` still resolves.
 
 ## Expand a template
 
