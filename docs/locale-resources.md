@@ -121,7 +121,7 @@ A `<name>` reference in an `.intent` reads the `.voc` files of the same language
 - A missing file raises `FileNotFoundError`.
 - An empty file raises `MalformedResource`.
 - Two files with one name and extension in one language tree raise `MalformedResource`.
-- A slot in an `.entity`, `.voc`, `.blacklist` or `.required` file raises `MalformedResource`. A line that is only a slot, such as `{name}`, or that holds two adjacent slots, is a malformed template and raises `MalformedTemplate`.
+- A slot in an `.entity`, `.voc`, `.blacklist` or `.required` file raises `MalformedResource`. In these files, a line that is only a slot, such as `{name}`, or that holds two adjacent slots, is a malformed template and raises `MalformedTemplate`.
 - A malformed template raises `MalformedTemplate`. For a `.dialog`, the error comes when you render the phrase, because `load_dialog` does not expand it.
 - A line with a `|` outside a group is skipped with a warning. When no line is left, the loader raises `MalformedResource`. A `<name>` reference is different. When the `.voc` that it reads holds such a line, the expansion of the template with the reference raises `MalformedTemplate`: at the load of an `.intent` or slot-free file, and at the render of a `.dialog`.
 
