@@ -1,13 +1,21 @@
 # ovos-spec-tools
 <!-- agent-hint
 covers: what ovos-spec-tools is, how to install it, and where each topic is documented
-source: pyproject.toml, ovos_spec_tools/__init__.py
+source: pyproject.toml, ovos_spec_tools/__init__.py, ovos_spec_tools/lint.py
 generated: no
-verify: python3 docs/check_page.py README.md
+verify: python3 docs/check_examples.py
 see: docs/index.md
 -->
 
-`ovos-spec-tools` is the reference implementation of the [OVOS specifications](https://github.com/OpenVoiceOS/architecture). It expands sentence templates, loads `locale/` folders, renders dialogs and prompts, matches language tags, gives the bus message envelope, and lints locale folders. OVOS components and other tools use it, so that each one does not have its own copy.
+`ovos-spec-tools` is the reference implementation of the [OVOS specifications](https://github.com/OpenVoiceOS/architecture). It is a Python library with one command, `ovos-spec-lint`.
+
+The library does these tasks:
+
+- It expands sentence templates.
+- It loads `locale/` folders and renders dialogs and prompts.
+- It matches language tags.
+- It gives the bus message envelope, the session carrier and the intent context helpers.
+- It defines keyword intents and the `ovos.*` topic names.
 
 ## Install
 
@@ -15,39 +23,50 @@ see: docs/index.md
 uv pip install --prerelease=allow ovos-spec-tools
 ```
 
-Language matching needs no extra. Python 3.10 or later.
+PyPI holds only prerelease versions of this package and of its dependency `linguatag`. The `--prerelease=allow` flag tells `uv` to accept them.
 
 ## Quickstart
 
 ```python
-from ovos_spec_tools import expand, closest_lang, Message
+from ovos_spec_tools import Message, closest_lang, expand
 
-print(expand("(turn|switch) [the] light"))
+print(sorted(expand("(turn|switch) [the] (light|fan)")))
 print(closest_lang("en-AU", ["pt-BR", "en-US"]))
-reply = Message("ovos.intent.list", {}, {"source": "skill.id"}).response({"intents": ["..."]})
-print(reply.serialize())
+
+request = Message("ovos.intent.list", {}, {"source": "cli", "destination": "core"})
+reply = request.response({"intents": []})
+print(reply.msg_type)
+print(reply.context)
 ```
 
 ```text
-['turn the light', 'switch the light', 'turn light', 'switch light']
+['switch fan', 'switch light', 'switch the fan', 'switch the light', 'turn fan', 'turn light', 'turn the fan', 'turn the light']
 en-US
-{"type": "ovos.intent.list.response", "data": {"intents": ["..."]}, "context": {"source": "skill.id", "destination": "skill.id"}}
+ovos.intent.list.response
+{'source': 'core', 'destination': 'cli'}
 ```
 
-To check a locale folder: `ovos-spec-lint my-skill/locale`.
+To check the files of a `locale/` folder:
+
+```bash
+ovos-spec-lint my-skill/locale
+```
+
+The command exits with 1 when it finds an error. Add `--strict` to fail on warnings too.
 
 ## Documentation
 
+All pages are in reading order in [docs/index.md](docs/index.md). Example scripts are in [examples/](examples).
+
 | Page | What you get there |
 | :--- | :--- |
-| [docs/index.md](docs/index.md) | The reading order of all pages |
-| [docs/templates.md](docs/templates.md) | The sentence template grammar |
-| [docs/locale-resources.md](docs/locale-resources.md) | How to load a `locale/` folder |
-| [docs/language-matching.md](docs/language-matching.md) | How language tags are standardized and matched |
-| [docs/message.md](docs/message.md) | The bus message envelope |
-| [docs/api-reference.md](docs/api-reference.md) | Each public name |
-
-Example scripts are in [examples/](examples/README.md).
+| [Getting started](docs/getting-started.md) | A first use of each part of the library |
+| [Sentence templates](docs/templates.md) | The template grammar and `expand` |
+| [Locale resources](docs/locale-resources.md) | The `locale/` folder and `LocaleResources` |
+| [Language matching](docs/language-matching.md) | How language tags are compared |
+| [Linting](docs/linting.md) | What `ovos-spec-lint` checks |
+| [API reference](docs/api-reference.md) | Each public name and its signature |
+| [OVOS technical manual](https://openvoiceos.github.io/beta-technical-manual/spec-tools-lib/) | How this library fits in the OVOS stack |
 
 ## Credits
 
