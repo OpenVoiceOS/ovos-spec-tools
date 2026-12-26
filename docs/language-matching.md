@@ -1,140 +1,94 @@
-# 5. Language matching
+# Language matching
 <!-- agent-hint
 covers: how language tags are standardized, measured and matched
-source: ovos_spec_tools/language.py
+source: ovos_spec_tools/language.py, test/test_language.py
 generated: no
-verify: python3 docs/check_page.py docs/language-matching.md ovos_utils.lang
+verify: python3 docs/check_examples.py
 see: message.md
 -->
 
-> **Spec coverage.** This chapter is the reference for the cross-spec BCP-47
-> language-matching rules (`language.py`). The case-insensitive tag comparison
-> comes from **OVOS-INTENT-2 §2**. The nearest-language fallback and its
-> "distance below 10 is a usable regional match" threshold come from
-> **OVOS-INTENT-2 §2.2** (non-normative). The same rules decide whether an
-> available resource, voice, or model serves a **SESSION-1** session language.
->
-> Everything here is a *reference policy*, not a conformance obligation:
-> §2.2 is explicitly an implementation choice.
+This page answers one question: a request names a language, so which of the available languages fits best? OVOS asks it for locale folders, voices and speech models.
 
-OVOS constantly needs to answer this question: "the assistant was asked for
-language X, which of the languages I actually have is the best fit?" It needs
-the answer for locale folders, TTS voices, and STT models.
+The functions come from [linguatag](https://github.com/TigreGotico/linguatag), and `ovos_spec_tools.language` re-exports them. The linguatag pages [Matching](https://github.com/TigreGotico/linguatag/blob/dev/docs/matching.md) and [Likely subtags and default regions](https://github.com/TigreGotico/linguatag/blob/dev/docs/likely-subtags.md) describe the rules. [OVOS-INTENT-2 §2.2](https://github.com/OpenVoiceOS/architecture/blob/dev/intent-2.md) suggests a fallback to the nearest language and does not require it.
 
-The logic was reimplemented in several places (`ovos_utils.lang`, `phoonnx`,
-…) and drifted. This module is the one implementation. It re-exports
-[linguatag](https://github.com/TigreGotico/linguatag), and the linguatag
-README documents every rule in detail.
-
-Three functions, and two helpers for the default region of a tag:
+## Standardize a tag
 
 ```python
-from ovos_spec_tools import standardize_lang, lang_distance, closest_lang
-from ovos_spec_tools import default_region, with_default_region
-```
+from ovos_spec_tools import standardize_lang
 
-## `standardize_lang(tag)`
-
-Normalizes a BCP-47 tag for comparison, underscores to hyphens, consistent
-case, canonical script/region forms:
-
-```python
 standardize_lang("en_us")    # 'en-US'
-standardize_lang("PT")       # 'pt'
+standardize_lang("tgl")      # 'tl'
 ```
 
-`linguatag` does the normalization with its own CLDR tables. One deliberate
-exception: `tl` and `tgl` (Tagalog) are kept as `tl`. The CLDR rules would fold
-them into the `fil` macrolanguage, which OVOS keeps distinct.
+Tagalog stays `tl`. It is not folded into Filipino (`fil`).
 
-## `lang_distance(a, b)`
+## Measure the distance
 
-The heart of the module. It returns an integer: **`0` is identical**, larger is
-further apart, and `10` or more is not a usable match.
+`lang_distance(desired, supported)` returns a number. `0` means the same language. A match is usable when the number is 10 or less (`DEFAULT_MAX_LANGUAGE_DISTANCE`).
 
 ```python
-lang_distance("en-US", "en_us")   # 0, the same tag
-lang_distance("en-US", "en-GB")   # small, a regional difference
-lang_distance("en-US", "fr-FR")   # large, a different language
+from ovos_spec_tools import lang_distance, lang_matches
+
+lang_distance("en-US", "en_us")     # 0
+lang_distance("pt", "pt-PT")        # 0
+lang_matches("de-DE", "de-AT")      # True
+lang_matches("en-US", "fr-FR")      # False
 ```
 
-All the policy lives here, so callers never need special cases.
+The order of the two tags is important: the first tag is the request.
 
-### A bare tag is measured from its default region
+## Default regions
 
-A tag with no region defaults to its motherland: the region where the
-language first appeared and is still spoken. `lang_distance` measures a bare
-tag from that region:
+A tag with no region takes a default region. For most languages this is the region that CLDR names. linguatag replaces it with the region where the language started, for some languages: `en` is `GB`, `pt` is `PT`, `ur` is `IN` and `yue` is `CN`. A bare `ar` is Modern Standard Arabic, with the world region `001`.
 
 ```python
-lang_distance("pt", "pt-PT")   # 0, the default region
-lang_distance("pt", "pt-BR")   # > 0, a regional variant
-lang_distance("en", "en-GB")   # 0
-default_region("ar")           # '001', Modern Standard Arabic
-with_default_region("yue")     # 'yue-CN'
+from ovos_spec_tools import default_region, with_default_region
+
+default_region("ar")           # '001'
+with_default_region("en")      # 'en-GB'
 ```
 
-CLDR likely-subtags supplies the default region for most languages. A short
-table of cited overrides replaces it where the most-populous region is not the
-motherland: `en` is GB, `pt` is PT, `ur` is IN and `yue` is CN. A bare `ar`
-is Modern Standard Arabic, so its region is `001`, the world.
+## Pick the closest tag
 
-### A voice id is measured as its tag
-
-A tag that `linguatag` cannot parse is measured as its longest parseable
-prefix. The voice id `zh-HK-HiuMaanNeural` is measured as `zh-HK`, and
-`en_GB-alan-low` as `en-GB`.
-
-### No extra is needed
-
-`linguatag` has no dependencies, and it measures the full CLDR distance on its
-own. The `langcodes` extra of `ovos-spec-tools` installs nothing. It exists so
-that a pin on `ovos-spec-tools[langcodes]` still resolves.
-
-## `closest_lang(target, available, max_distance=10)`
-
-Given a wanted tag and the tags you have, returns the closest one, or `None`.
-It is simply *the candidate with the smallest `lang_distance`*:
+`closest_lang(target, available)` returns the candidate with the smallest distance, as it is written in the list. It returns `None` when no candidate is near enough.
 
 ```python
+from ovos_spec_tools import closest_lang
+
 closest_lang("en-AU", ["pt-BR", "en-US", "de-DE"])   # 'en-US'
-closest_lang("pt",    ["pt-BR", "pt-PT"])            # 'pt-PT'  (default region)
+closest_lang("pt", ["pt-BR", "pt-PT"])               # 'pt-PT'
 closest_lang("zz-ZZ", ["en-US", "pt-BR"])            # None
 ```
 
-An exact match always resolves. Any other match resolves only if its distance
-is **below** `max_distance` (default 10, the OVOS-INTENT-2 §2.2 threshold).
-`max_distance=0` accepts exact matches only.
+`max_distance` sets the limit, and `0` accepts only a tag at distance 0:
 
-The return value is the original string from `available`, so you can map it
-straight back to a directory, a voice file, a model name.
+```python
+closest_lang("en-AU", ["en-US"], max_distance=0)     # None
+```
 
-This is exactly what `LocaleResources` uses for its smart language fallback
-([chapter 3](locale-resources.md)), and you can use it directly anywhere else
-the same question comes up.
+Because a bare `en` is `en-GB`, `closest_lang("en", ["en-US", "en-AU"])` gives `en-AU` and not `en-US` ([issue #247](https://github.com/OpenVoiceOS/ovos-spec-tools/issues/247)). Ask for `en-US` to get the American resource.
 
-### Dialect-fallback semantics: precisely
+## Matches between language codes
 
-A request resolves to a candidate **iff** their distance is below the threshold
-(an exact match, distance `0`, always resolves). The distance ladder, nearest
-to farthest:
+A match does not stay inside one language code. Some pairs of codes are near in CLDR:
 
-| Relationship | Distance | Resolves (default threshold 10)? |
-|--------------|----------|----------------------------------|
-| identical tag (case aside) | `0` | yes |
-| bare tag vs its default region (`pt` / `pt-PT`) | `0` | yes |
-| two regions of one language (`en-US` / `en-GB`) | small (`<10`) | yes |
-| a different primary language (`en` / `fr`) | large (`≥100` coarse) | no |
+```python
+closest_lang("yue-HK", ["zh-HK"])   # 'zh-HK'
+closest_lang("arz", ["arb"])        # 'arb'
+closest_lang("yue", ["zh-CN"])      # None
+```
 
-So `en-AU` falls back to `en-US` over `de-DE`, `pt` prefers `pt-PT` over
-`pt-BR`, and `zz-ZZ` resolves to nothing. The fallback is **dialect-only** by
-design: it never crosses primary languages, because serving French wording to a
-request for English is worse than failing (OVOS-INTENT-2 §2.2's caution that
-"cross-region substitution can produce wording a user would not expect").
+- A request for an Arabic variety in Arabic script can fall back to Modern Standard Arabic. The reverse does not happen.
+- Cantonese does not reach Mandarin in Simplified script.
 
-## Next
+## Voice and model names
 
-[Linting](linting.md), checking a whole locale folder at once.
+A string that is not a language tag is measured as its longest leading part that is a tag:
+
+```python
+lang_distance("en_GB-alan-low", "en-GB")       # 0
+lang_distance("zh-HK-HiuMaanNeural", "zh-HK")  # 0
+```
 
 ---
-[← Dialog](dialog.md) · [Home](index.md) · [Next →](message.md)
+[← Dialog and prompts](dialog.md) · [Home](index.md) · [Next →](message.md)

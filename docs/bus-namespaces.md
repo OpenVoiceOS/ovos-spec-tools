@@ -1,295 +1,166 @@
-# Bus namespaces: the legacy ↔ `ovos.*` migration
+# Bus topics and the legacy bridge
 <!-- agent-hint
-covers: the spec topic names, the legacy topic map and the bridge between them
-source: ovos_spec_tools/messages.py
+covers: the SpecMessage topics, the legacy topic map, the bridge between them and the intent dispatch topics
+source: ovos_spec_tools/messages.py, ovos_spec_tools/intent_topics.py
 generated: no
-verify: python3 docs/check_page.py docs/bus-namespaces.md
-see: linting.md
+verify: python3 docs/check_examples.py
+see: intents.md
 -->
 
-OVOS bus topics span two namespaces: the Mycroft-era names
-(`speak`, `recognizer_loop:utterance`, `mycroft.stop`, …)
-and the `ovos.*` namespace the specifications define
-(`ovos.utterance.speak`, `ovos.utterance.handle`,
-`ovos.intent.handler.start`, …).
+OVOS bus topics have two sets of names: the legacy names, such as `speak`, and the `ovos.*` names of the specifications, such as `ovos.utterance.speak`. This page describes the names that the library holds and how a bus can serve both sets.
 
-`ovos-spec-tools` owns the **vocabulary** of the mapping between them:
+## SpecMessage
 
-- `SpecMessage`: the enum of spec-defined `ovos.*` topics.
-- `MIGRATION_MAP` + `NamespaceTranslator`: the rename map and the
-  dual-emit/dedup bridge logic, both in `ovos_spec_tools/messages.py`.
-
-> **The wire bridge is live.** `ovos-bus-client` runs `NamespaceTranslator`
-> on the receive path so a deployment can cross from legacy to `ovos.*`
-> topics without a flag day. Both directions — legacy → `ovos.*` and
-> `ovos.*` → legacy — translate by default; the `emit_legacy` and
-> `modernize` arguments of `NamespaceTranslator` (both `True` by default)
-> turn each direction on or off. `NamespaceTranslator` and `MIGRATION_MAP`, defined here in
-> `ovos_spec_tools/messages.py`, are the implementation `ovos-bus-client`
-> imports and runs.
->
-> Removal of this bridge is scheduled, not done. The kill-switch is
-> tracked in the still-open
-> [`ovos-bus-client` PR #272](https://github.com/OpenVoiceOS/ovos-bus-client/pull/272)
-> and will land only once the fleet has upgraded — it has **not**
-> happened yet.
-
-Everything here references the spec that *owns* each topic, so a reader can
-always answer "which document made this a topic?" See the
-[spec traceability map](spec-traceability.md) for the full index.
-
-## `SpecMessage`: the spec topic vocabulary
-
-`SpecMessage` is a `str` enum (OVOS-MSG-1 §2.1 topics are strings, so a
-member *is* a usable topic):
+`SpecMessage` is a string enum of static `ovos.*` topics. A member is its topic:
 
 ```python
-from ovos_spec_tools import SpecMessage, Message
+from ovos_spec_tools import SpecMessage
 
-bus.on(SpecMessage.SPEAK, handler)                 # 'ovos.utterance.speak'
-bus.emit(Message(SpecMessage.UTTERANCE, {...}))    # 'ovos.utterance.handle'
-str(SpecMessage.STOP)            # 'ovos.stop'  (StrEnum-like)
+str(SpecMessage.STOP)              # 'ovos.stop'
+SpecMessage.SPEAK == "ovos.utterance.speak"   # True
 ```
 
-Referencing `SpecMessage.SPEAK` instead of the bare string makes code
-self-documenting: a `SpecMessage` member is *provably* spec-defined. A bare
-string is visibly legacy or implementation-specific. Each member's owning
-spec section is cited in the source and in the table below.
+| Spec | Members |
+| :--- | :--- |
+| PIPELINE-1, TRANSFORM-1 | `UTTERANCE`, `SPEAK`, `UTTERANCE_HANDLED`, `UTTERANCE_CANCELLED`, `INTENT_MATCHED`, `INTENT_UNMATCHED`, `INTENT_HANDLER_START`, `INTENT_HANDLER_COMPLETE`, `INTENT_HANDLER_ERROR` |
+| INTENT-4 | `INTENT_REGISTER_KEYWORD`, `INTENT_REGISTER_TEMPLATE`, `INTENT_DEREGISTER`, `INTENT_ENABLE`, `INTENT_DISABLE`, `ENTITY_REGISTER`, `ENTITY_DEREGISTER`, `SKILL_DEREGISTER`, `INTENT_LIST`, `INTENT_LIST_RESPONSE`, `INTENT_DESCRIBE`, `INTENT_DESCRIBE_RESPONSE` |
+| STOP-1 | `STOP_PING`, `STOP_PONG`, `STOP` |
+| AUDIO-1 | `SPEAK_B64`, `AUDIO_SPEECH`, `AUDIO_QUEUE`, `AUDIO_PLAY_SOUND`, `AUDIO_STOP`, `AUDIO_IS_SPEAKING`, `AUDIO_OUTPUT_STARTED`, `AUDIO_OUTPUT_ENDED`, `MIC_LISTEN` |
+| AUDIO-IN-1 | `LISTENER_RECORD_STARTED`, `LISTENER_RECORD_ENDED`, `LISTENER_SLEEP`, `LISTENER_AWOKEN` |
+| SESSION-1 | `SESSION_REJECTED` |
+| CONVERSE-1 | `CONVERSE_ACTIVE_LIST`, `CONVERSE_ACTIVE_LIST_RESPONSE`, `CONVERSE_PING`, `CONVERSE_PONG` |
+| PERSONA-1 | `PERSONA_QUERY`, `PERSONA_ANSWER`, `PERSONA_LIST`, `PERSONA_LIST_RESPONSE`, `PERSONA_REGISTER`, `PERSONA_DEREGISTER`, `PERSONA_ACTIVATED`, `PERSONA_DISMISSED` |
+| FALLBACK-1 | `FALLBACK_REGISTER`, `FALLBACK_DEREGISTER`, `FALLBACK_PING`, `FALLBACK_PONG` |
+| COMMON-QUERY-1 | `COMMON_QUERY_PING`, `COMMON_QUERY_PONG` |
+| TRANSFORM-1 | `TRANSFORMER_AUDIO_LIST`, `TRANSFORMER_AUDIO_LIST_RESPONSE`, `TRANSFORMER_UTTERANCE_LIST`, `TRANSFORMER_UTTERANCE_LIST_RESPONSE`, `TRANSFORMER_METADATA_LIST`, `TRANSFORMER_METADATA_LIST_RESPONSE`, `TRANSFORMER_INTENT_LIST`, `TRANSFORMER_INTENT_LIST_RESPONSE`, `TRANSFORMER_DIALOG_LIST`, `TRANSFORMER_DIALOG_LIST_RESPONSE`, `TRANSFORMER_TTS_LIST`, `TRANSFORMER_TTS_LIST_RESPONSE` |
+| OCP-1 | `COMMON_PLAY_PLAY`, `COMMON_PLAY_SEARCH`, `COMMON_PLAY_PAUSE`, `COMMON_PLAY_RESUME`, `COMMON_PLAY_STOP`, `COMMON_PLAY_NEXT`, `COMMON_PLAY_PREVIOUS`, `COMMON_PLAY_SEEK`, `COMMON_PLAY_PLAYER_STATE`, `COMMON_PLAY_MEDIA_STATE`, `COMMON_PLAY_TRACK_STATE` |
+| SCHEDULER-1 | `SCHEDULER_SCHEDULE`, `SCHEDULER_SCHEDULE_RESPONSE`, `SCHEDULER_CANCEL`, `SCHEDULER_CANCEL_RESPONSE`, `SCHEDULER_GET`, `SCHEDULER_GET_RESPONSE`, `SCHEDULER_LIST`, `SCHEDULER_LIST_RESPONSE`, `SCHEDULER_READY`, `SCHEDULER_MISSED` |
 
-| Group | Owning spec | Topics |
-|---|---|---|
-| Utterance lifecycle | OVOS-PIPELINE-1 §9 | `UTTERANCE` (§9.1), `SPEAK` (§9.6), `UTTERANCE_HANDLED` (§9.5), `UTTERANCE_CANCELLED` (§6.4), `INTENT_MATCHED` (§9.2), `INTENT_UNMATCHED` (§9.3) |
-| Handler-lifecycle trio | OVOS-PIPELINE-1 §8 | `INTENT_HANDLER_START`, `INTENT_HANDLER_COMPLETE`, `INTENT_HANDLER_ERROR` |
-| Registration / management | OVOS-INTENT-4 §§5-8 | `INTENT_REGISTER_KEYWORD` (§5), `INTENT_REGISTER_TEMPLATE` (§6), `ENTITY_REGISTER` (§7), `INTENT_DEREGISTER` (§8.2), `ENTITY_DEREGISTER` (§8.3), `SKILL_DEREGISTER` (§8.4), `INTENT_ENABLE`/`INTENT_DISABLE` (§8.5) |
+Some static topics of the specifications have no member ([issue #249](https://github.com/OpenVoiceOS/ovos-spec-tools/issues/249)). Topics that hold a skill ID, such as `<skill_id>:<intent_name>`, are not members. Topics that no specification defines, such as `ovos.context.set`, are not members.
 
-| Group | Owning spec | Topics |
-|---|---|---|
-| Introspection | OVOS-INTENT-4 §10 | `INTENT_LIST`, `INTENT_LIST_RESPONSE`, `INTENT_DESCRIBE`, `INTENT_DESCRIBE_RESPONSE` |
-| Stop cascade | OVOS-STOP-1 §4-§5 | `STOP_PING` (§4.2), `STOP_PONG` (§4.2), `STOP` (§5.3) |
-| Listener lifecycle | OVOS-AUDIO-IN-1 §6 | `LISTENER_RECORD_STARTED`, `LISTENER_RECORD_ENDED`, `LISTENER_SLEEP`, `LISTENER_AWOKEN` |
-| Mic / audio output | OVOS-AUDIO-1 §4.4, §5 | `MIC_LISTEN` (§4.4), `AUDIO_OUTPUT_STARTED` (§5.1), `AUDIO_OUTPUT_ENDED` (§5.2) |
+## The legacy map
 
-The listener lifecycle signals live on the `ovos.listener.*` namespace
-(OVOS-AUDIO-IN-1 §6). The mic re-open flag and audio-output session signals
-belong to the audio-output service (OVOS-AUDIO-1 §4.4, §5).
+`MIGRATION_MAP` maps each legacy topic to the `SpecMessage` that replaces it. `SPEC_TO_LEGACY` is the reverse map.
 
-## `MIGRATION_MAP`: the rename map
+| Legacy topic | `SpecMessage` | Payload |
+| :--- | :--- | :--- |
+| `recognizer_loop:utterance` | `UTTERANCE` | copied |
+| `speak` | `SPEAK` | copied |
+| `recognizer_loop:audio_output_start` | `AUDIO_OUTPUT_STARTED` | copied |
+| `recognizer_loop:audio_output_end` | `AUDIO_OUTPUT_ENDED` | copied |
+| `mycroft.mic.listen` | `MIC_LISTEN` | copied |
+| `speak:b64_audio` | `SPEAK_B64` | copied |
+| `speak:b64_audio.response` | `AUDIO_SPEECH` | copied |
+| `mycroft.audio.queue` | `AUDIO_QUEUE` | copied |
+| `mycroft.audio.play_sound` | `AUDIO_PLAY_SOUND` | copied |
+| `mycroft.audio.speak.status` | `AUDIO_IS_SPEAKING` | copied |
+| `mycroft.audio.speech.stop` | `AUDIO_STOP` | copied |
+| `recognizer_loop:record_begin` | `LISTENER_RECORD_STARTED` | copied |
+| `recognizer_loop:record_end` | `LISTENER_RECORD_ENDED` | copied |
+| `recognizer_loop:sleep` | `LISTENER_SLEEP` | copied |
+| `mycroft.awoken` | `LISTENER_AWOKEN` | copied |
+| `skill.stop.pong` | `STOP_PONG` | copied |
+| `mycroft.stop` | `STOP` | copied |
+| `ovos.skills.fallback.register` | `FALLBACK_REGISTER` | copied |
+| `ovos.skills.fallback.deregister` | `FALLBACK_DEREGISTER` | copied |
+| `ovos.skills.fallback.ping` | `FALLBACK_PING` | copied |
+| `ovos.skills.fallback.pong` | `FALLBACK_PONG` | copied |
+| `complete_intent_failure` | `INTENT_UNMATCHED` | copied |
+| `detach_intent` | `INTENT_DEREGISTER` | reshaped |
+| `detach_skill` | `SKILL_DEREGISTER` | copied |
+| `mycroft.skill.enable_intent` | `INTENT_ENABLE` | reshaped |
+| `mycroft.skill.disable_intent` | `INTENT_DISABLE` | reshaped |
 
-`MIGRATION_MAP` maps each **legacy** topic to the `SpecMessage` that
-supersedes it. `SPEC_TO_LEGACY` is its reverse, and `migration_counterpart`
-resolves either direction:
+`MIGRATION_PAYLOAD_TRANSFORMS` holds the functions for the reshaped pairs:
+
+- `detach_intent` sends `{"intent_name": "<skill_id>:<name>"}`. `ovos.intent.deregister` sends `{"skill_id": ..., "intent_name": ...}`.
+- The enable and disable pairs keep only `intent_name`. The legacy payload has no `skill_id` and no `lang`.
+
+The map does not hold these topics:
+
+- The registration messages. Several legacy messages become one `ovos.intent.register.keyword` message, so a topic rename cannot do it.
+- The handler topics `ovos.intent.handler.start`, `.complete` and `.error`. The orchestrator sends them. The skill framework keeps its own legacy signal.
+
+A targeted stop, `<skill_id>:stop`, also has a legacy twin: `<skill_id>.stop`. The library maps only this direction.
+
+`migration_counterpart` gives the other name of a topic:
 
 ```python
 from ovos_spec_tools import migration_counterpart
 
 migration_counterpart("speak")                 # 'ovos.utterance.speak'
 migration_counterpart("ovos.utterance.speak")  # 'speak'
-migration_counterpart("some.app.topic")        # None  (does not migrate)
+migration_counterpart("some.app.topic")        # None
 ```
 
-Each entry encodes one spec rename. A sample:
+`mirror_counterpart` does the same, and then also looks at [intent topics](#intent-dispatch-topics).
 
-| Legacy topic | `SpecMessage` | Spec § |
-|---|---|---|
-| `recognizer_loop:utterance` | `UTTERANCE` | PIPELINE-1 §9.1 |
-| `speak` | `SPEAK` | PIPELINE-1 §9.6 |
-| `complete_intent_failure` | `INTENT_UNMATCHED` | PIPELINE-1 §9.3 |
+## The bridge: NamespaceTranslator
 
-| Legacy topic | `SpecMessage` | Spec § |
-|---|---|---|
-| `skill.stop.pong` | `STOP_PONG` | STOP-1 §4.2 |
-| `mycroft.stop` | `STOP` | STOP-1 §5.3 |
-| `detach_intent` | `INTENT_DEREGISTER` | INTENT-4 §8.2 |
-| `mycroft.skill.enable_intent` | `INTENT_ENABLE` | INTENT-4 §8.5 |
-
-### Two deliberate exclusions
-
-The bridge mirrors the **payload verbatim** (see below), so only renames that
-need no payload transformation can live in the map. Two spec renames are
-intentionally *not* mapped:
-
-1. **INTENT-4 §5-§7 registration.** The rename is not 1:1. Legacy Adapt emits
-   *N* `register_vocab` messages plus one `register_intent` (the intent
-   references its vocab by name). INTENT-4 §5.2 consolidates all of that into
-   **one** `ovos.intent.register.keyword` Message with the vocab descriptors
-   **inlined** (§5.1).
-
-   A transparent bus bridge cannot synthesize that N→1 join. It would have to
-   buffer and merge messages it has no schema for, so registration is
-   adopted in the **producer** (`ovos_workshop/intents.py`) and
-   **consumers** (the pipeline plugins), not bridged here.
-
-2. **STOP-1 per-skill ping placeholders.** The legacy stoppability handshake
-   used per-skill topics shaped `{skill_id}.stop.ping` / `{skill_id}.stop`
-   (OVOS-MSG-1 §2.1.1 *runtime-assembled* topics). STOP-1 §4.2/§5.3 replace
-   them with the single broadcast `ovos.stop.ping` / `ovos.stop`.
-
-   A `{skill_id}.*` placeholder is not a static string, so it cannot be a
-   dict key. That migration is handled by producers/consumers subscribing on
-   both forms.
-
-> A subtlety: some mapped entries are commented "payload restructured to
-> `{skill_id, intent_name}`" (the handler trio, the INTENT-4 management
-> topics). The bridge *itself* still transforms nothing.
->
-> Once the **producer** adopts the modern payload shape, the mirror carries
-> that already-modern payload on the legacy topic too. The restructure is
-> producer-side adoption. The map owns only the topic rename. The two are
-> composed, never conflated.
-
-## The transparent bridge: `NamespaceTranslator`
-
-`NamespaceTranslator` is the reference implementation of the **dual-emit
-bus bridge**. `ovos-bus-client`'s `MessageBusClient` delegates to it on
-the receive path today, so a shipped bus client runs this bridge by
-default (see the note above). The class lives in
-`ovos_spec_tools/messages.py`; `ovos-bus-client` imports it rather than
-reimplementing the mapping, and the same class also serves tooling that
-needs to reason about the legacy/spec topic pairing (linters, migration
-scripts).
+`NamespaceTranslator` holds the rules of a bus that serves both sets of names. It does no network work. `ovos-bus-client` and the `FakeBus` of `ovos-utils` use it. No specification requires this behaviour.
 
 ```python
 from ovos_spec_tools import NamespaceTranslator
-xlat = NamespaceTranslator(modernize=True, emit_legacy=True, window=1.0)
+
+translator = NamespaceTranslator(modernize=True, emit_legacy=True, window=1.0)
+translator.counterpart_topics("speak")                 # ['ovos.utterance.speak']
+translator.counterpart_topics("ovos.utterance.speak")  # ['speak']
+translator.counterpart_topics("some.app.topic")        # []
+translator.translate_payload("ovos.intent.deregister", "detach_intent",
+                             {"skill_id": "my.skill", "intent_name": "hello"})
+# {'intent_name': 'my.skill:hello'}
 ```
 
-| Flag | Effect |
-|---|---|
-| `modernize` | emitting a **legacy** topic also emits its `ovos.*` counterpart, carries the migration forward |
-| `emit_legacy` | emitting an `ovos.*` topic also emits the legacy counterpart, keeps un-migrated consumers working |
-| `window` | the **mirror window** (seconds) for receive-side dedup (below) |
+| Argument | Default | Effect |
+| :--- | :--- | :--- |
+| `modernize` | `True` | a legacy topic also goes out on its `ovos.*` name |
+| `emit_legacy` | `True` | an `ovos.*` topic also goes out on its legacy name |
+| `window` | `1.0` | seconds in which a second copy counts as the mirror |
 
-### Send side: `counterpart_topics`
+`is_migrated(topic)` tests if a topic is part of the map or is a targeted stop, `<skill_id>:stop`. `has_mirror(topic)` also counts intent topics.
 
-When a producer emits one topic, the bus asks the translator which extra
-topic to mirror onto, then re-emits the **same payload** there:
+### The mirror guard
+
+A handler that listens on both names would run two times. `new_mirror_guard()` returns a function `is_mirror(message)`. Make one function for each handler.
 
 ```python
-xlat.counterpart_topics("speak")                 # ['ovos.utterance.speak']
-xlat.counterpart_topics("ovos.utterance.speak")  # ['speak']
-xlat.counterpart_topics("some.app.topic")        # []  (never mirrored)
+from ovos_spec_tools import Message
+
+guard = translator.new_mirror_guard()
+guard(Message("speak", {"utterance": "hi"}))                 # False
+guard(Message("ovos.utterance.speak", {"utterance": "hi"}))  # True
 ```
 
-At most one counterpart per topic. The flags gate each direction
-independently (a `modernize`-only bus mirrors legacy→spec but not the
-reverse).
+A message is a mirror when all of these are true:
 
-### Receive side: `new_mirror_guard` and the mirror window
+- It has the same `data` and `context` as a message that the guard saw less than `window` seconds before.
+- That message had the counterpart topic, not the same topic.
 
-A handler subscribed to **both** namespaces would otherwise fire twice on a
-dual-emit. `new_mirror_guard()` returns a stateful predicate
-`is_mirror(message) -> bool`, **one per handler**, each with private
-`seen` state, that the bus uses to run the handler exactly once:
+A repeat of one topic is not a mirror. The guard compares the payloads as they are. Thus it does not find the mirror when the bridge changes the payload. The handler then runs two times for a `detach_intent`, `ovos.intent.deregister`, `ovos.intent.enable` or `ovos.intent.disable` message ([issue #248](https://github.com/OpenVoiceOS/ovos-spec-tools/issues/248)).
+
+## Intent dispatch topics
+
+The topic that starts an intent handler is `<skill_id>:<intent_name>`. Some skills listen on a form with the `.intent` suffix of the resource file, such as `my.skill:food.order.intent`. Use the form without the suffix when you write a skill.
 
 ```python
-guard = xlat.new_mirror_guard()
-guard(Message("speak", {"utterance": "hi"}))                 # False, first arrival, run it
-guard(Message("ovos.utterance.speak", {"utterance": "hi"}))  # True, mirror, drop it
+from ovos_spec_tools import canonical_intent_topic, is_intent_topic, legacy_intent_topic
+
+is_intent_topic("skill.foo:play")                 # True
+is_intent_topic("recognizer_loop:utterance")      # False
+canonical_intent_topic("skill.foo:play.intent")   # 'skill.foo:play'
+legacy_intent_topic("skill.foo:play")             # 'skill.foo:play.intent'
 ```
 
-Mirror-window semantics, precisely:
+`is_intent_topic` needs a `:` with text on both sides. It returns `False` for a topic of the legacy map, and for these names:
 
-- A Message is a **mirror** iff a recently-seen Message had the same
-  payload+context fingerprint, a **different** `msg_type`, **and** that
-  earlier type's `migration_counterpart` equals this one, i.e. the same
-  event re-delivered on the counterpart topic. The payload fingerprint is
-  order-independent (OVOS-MSG-1 §6: key order is not significant).
-- Two genuine events on the **same** topic are never suppressed. Identical
-  repeats on one topic are real repeats, not a mirror.
+| Set | Names |
+| :--- | :--- |
+| `NON_SKILL_NAMESPACES` (first part) | `converse`, `gui`, `mycroft`, `ovos`, `padatious`, `play`, `question`, `recognizer_loop`, `speak`, `stop` |
+| `RESERVED_INTENT_NAMES` (last part) | `common_query`, `converse`, `fallback`, `response`, `stop` |
 
-- Entries older than `window` are evicted before each check, so a
-  counterpart that arrives *after* the window counts as a new event. The
-  bridge only ever collapses a near-simultaneous dual-emit **pair**, never
-  two deliberate emissions spaced apart.
-- The guard is defensive: anything not Message-shaped (no `msg_type` /
-  `data` / `context`, or an unfingerprintable payload) returns `False`.
-  It never drops what it cannot prove is a mirror.
+The other two functions change only the part after the last `:`, and they leave other topics as they are. `intent_topic_counterpart(topic)` gives the other spelling, or `None`. `INTENT_FILE_SUFFIX` is `".intent"`.
 
-## Worked example: a skill says "hello" during the migration
-
-A skill emits the modern spec topic only:
-
-```python
-bus.emit(Message(SpecMessage.SPEAK, {"utterance": "hello"}))   # 'ovos.utterance.speak'
-```
-
-On a bus configured `emit_legacy=True`:
-
-1. **Send.** The bus emits `ovos.utterance.speak`, then calls
-   `counterpart_topics("ovos.utterance.speak")` → `['speak']` and re-emits
-   the **same** `{"utterance": "hello"}` payload on the legacy `speak`
-   topic. Old TTS components still listening on `speak` receive it.
-
-2. **Receive.** A modernized audio component subscribed to *both*
-   `ovos.utterance.speak` and `speak` runs its `is_mirror` guard:
-   - `ovos.utterance.speak` arrives first → `False` → handler runs once.
-   - `speak` arrives within the window, same payload, counterpart topic →
-     `True` → dropped.
-
-The skill wrote one modern emission. Legacy and modern consumers both got
-exactly one delivery. When the migration completes and `emit_legacy` is
-turned off, the legacy mirror simply stops, with no skill code changes.
-
-## Intent dispatch topics — the `.intent` suffix
-
-A second, smaller migration rides the same `emit_legacy` convention. The
-per-intent dispatch topic is `<skill_id>:<intent_name>` (OVOS-MSG-1 §2.1.1).
-Old `ovos-workshop` releases built that topic from the padatious resource
-**filename**, so a `food.order.intent` resource became the wire topic
-`<skill_id>:food.order.intent` — the authoring extension leaked onto the bus.
-Current workshop registers the canonical `<skill_id>:food.order`.
-
-Containerized skills built against an old workshop still subscribe to the
-suffixed topic over the real bus, so the two spellings must coexist for a
-while. `intent_topics` holds that compat, and nothing else does.
-
-```python
-from ovos_spec_tools import (canonical_intent_topic, is_intent_topic,
-                             legacy_intent_topic)
-
-is_intent_topic("skill.foo:play")                    # True (":" rule)
-canonical_intent_topic("skill.foo:play.intent")      # 'skill.foo:play'
-legacy_intent_topic("skill.foo:play")                # 'skill.foo:play.intent'
-```
-
-Both functions are idempotent, and both leave non-intent topics alone. Only
-the part after the **last** colon is touched, so a `skill_id` that itself ends
-in `.intent` survives.
-
-A bus bridges the gap with two stateless rules:
-
-1. **Send.** For every canonical intent topic it emits, it also sends the
-   `legacy_intent_topic` twin, marked in `context` as a twin. The canonical
-   frame goes first.
-2. **Receive.** For every suffixed intent topic it receives *without* that
-   marker, it also dispatches the `canonical_intent_topic` form to local
-   handlers.
-
-The marker is the deduplication. A canonical frame and its marked twin fire
-the canonical handlers exactly once, because rule 2 skips marked frames.
-Suffixed traffic from a genuinely old emitter carries no marker, so rule 2
-modernizes it. No registry of who listens to what is needed: a twin nobody
-listens to costs a few ignored bytes.
-
-Neither the suffixed topic nor the re-emit is normative. The suffix is
-historical leakage; new producers and consumers use canonical topics only.
-
-## What this is *not*
-
-The bridge is a **topic rename**, not a payload translator and not a
-correlation mechanism. It never invents fields, never joins messages (hence
-exclusion 1), and never touches `context` routing or `session`, those follow
-the OVOS-MSG-1 §5 derivation rules implemented by [`Message`](message.md).
-
-## See also
-
-- [Bus messages](message.md), the OVOS-MSG-1 envelope and the `forward` /
-  `reply` / `response` derivations these topics ride on.
-- [Keyword intents](intents.md) — `IntentBuilder` / `Intent`, the
-  OVOS-INTENT-4 §5 registration payloads whose dispatch topics this page
-  normalizes.
-- [Spec traceability](spec-traceability.md), every public symbol mapped to
-  its authoritative spec section.
+`ovos-bus-client` uses these functions to serve both spellings. When it receives a suffixed topic, it also runs the handlers of the canonical topic.
 
 ---
-[← Sessions and context](sessions-and-context.md) · [Home](index.md) · [Next →](intents.md)
+[← Sessions and intent context](sessions-and-context.md) · [Home](index.md) · [Next →](intents.md)

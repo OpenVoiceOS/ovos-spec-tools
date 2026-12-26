@@ -1,170 +1,104 @@
-# 6. Linting
+# Linting
 <!-- agent-hint
-covers: how to check a locale folder with ovos-spec-lint
-source: ovos_spec_tools/lint.py
+covers: how to check a locale folder with ovos-spec-lint and lint_locale
+source: ovos_spec_tools/lint.py, pyproject.toml
 generated: no
-verify: python3 docs/check_page.py docs/linting.md
+verify: python3 docs/check_examples.py
 see: api-reference.md
 -->
 
-> **Spec coverage.** This chapter is the reference for the locale linter
-> (`lint.py`). Every finding enforces a specific clause: template syntax from
-> **OVOS-INTENT-1 §3.6**, naming/layout/empty-file/uniqueness from
-> **OVOS-INTENT-2 §2/§4.3/§5**, slot-set consistency from **OVOS-INTENT-1 §5.5**
-> (restated for `.intent` by **OVOS-INTENT-2 §4.1** / **OVOS-INTENT-3 §5.1**,
-> and for `.dialog` by **OVOS-INTENT-2 §4.2**).
->
-> Each message names the clause it failed, so a red lint points straight at
-> the violated MUST.
+`ovos-spec-lint` checks the templates and the file names of a locale folder against [OVOS-INTENT-1](https://github.com/OpenVoiceOS/architecture/blob/dev/intent-1.md) and [OVOS-INTENT-2](https://github.com/OpenVoiceOS/architecture/blob/dev/intent-2.md). It reports all problems in one run.
 
-`ovos-spec-lint` checks a skill's locale folder against both specs at once:
-the **syntax** of every template (OVOS-INTENT-1) and the **naming and layout**
-of every file (OVOS-INTENT-2). It reports *every* problem rather than
-stopping at the first.
-
-## The command
+## Run the command
 
 ```bash
 ovos-spec-lint path/to/locale
 ```
 
-The argument may be a whole `locale/` directory (every language subdirectory is
-checked) or a single `<lang>/` directory. Output is one line per finding:
+The path is a `locale/` directory, or one language directory. A directory whose name looks like a language tag (two or three letters, with optional parts after `-`) is read as one language.
+
+| Option | Effect |
+| :--- | :--- |
+| `--strict` | warnings also make the exit code 1 |
+| `--spec-version {0,1,2,3,4}` | the target version, default 4 |
+
+Each finding is one line, `path: severity: message`. A pipe outside a group, and a sample with no required keyword, show `path:line`. Other findings about one template show the template at the end, as `[in: ...]`. The last line counts the findings. For a folder with an `old.rx` file and an empty `empty.voc` file in `en-US/`, the output is:
 
 ```
-locale/en-US/play.intent: error: single-branch group (button): ...
-locale/en-US/old.rx: warning: .rx is a legacy file type, not an OVOS-INTENT-2 role
-locale/english: warning: directory name 'english' is not a BCP-47 language tag
+locale/en-US/old.rx: warning: .rx is a legacy file type, not an OVOS-INTENT-2 resource role (OVOS-INTENT-2 §1)
+locale/en-US/empty.voc: error: empty file — every resource file must contribute at least one template (OVOS-INTENT-2 §5)
 
-2 error(s), 1 warning(s)
+1 error(s), 1 warning(s)
 ```
 
-The exit code is **non-zero when there are errors**, so the command drops
-straight into a CI pipeline. With `--strict`, warnings fail the run too.
+The exit code is 1 when there is an error, and 0 in the other cases.
 
-## What it checks
+## Errors
 
-**Errors**: the file is wrong.
+- A malformed template. See the list in [Sentence templates](templates.md#malformed-templates).
+- A `|` outside every group, with its line number.
+- A slot in an `.entity`, `.voc`, `.blacklist` or `.required` file.
+- A `.dialog` whose phrases declare different slot sets. An `.intent` can declare different slot sets.
+- An empty file, or a `.prompt` with only spaces.
+- A file that is not UTF-8.
+- A base name with other characters than lowercase letters, digits and `_`.
+- An `.entity` base name that starts with a digit.
+- Two files with the same extension and base name in one language tree.
+- A path that is not a directory.
 
-- a template that does not parse, any malformed form of
-  [chapter 2](templates.md).
-- an empty file (no templates after comments and blank lines).
-- a file that is not valid UTF-8.
-- a named slot inside a slot-free role (`.entity` / `.voc` / `.blacklist` /
-  `.required`).
+A group with one branch, such as `(word)`, is not a finding. The expander logs a warning.
 
-- templates within one **`.intent`** or **`.dialog`** declaring **different
-  slot sets**. Every line of one definition MUST declare the same `{slots}` so
-  the engine captures, or the caller fills, the same slots whichever line
-  matched or was chosen (OVOS-INTENT-1 §5.5, OVOS-INTENT-2 §4.1/§4.2,
-  OVOS-INTENT-3 §5.1).
-- a base name outside the allowed charset (lowercase letters, digits,
-  underscores).
-- an `.entity` whose base name, which names a slot, begins with a digit.
-- the same `(role, base name)` appearing twice in one language tree.
-- a `<name>` reference to a vocabulary that does not exist.
+## Warnings
 
-**Warnings**: suspicious but not fatal.
+- A resource file outside a language directory.
+- A `locale/` directory with no language directory.
+- A language directory whose name is not a language tag.
+- A language directory with no resource files.
+- A file name that is not lowercase.
+- A legacy file type: `.rx`, `.value`, `.list`, `.word`, `.template` or `.qml`.
+- A `.blacklist` with no `.intent`, `.entity`, `.voc` or slot of the same name.
+- A `.required` with no `.intent` of the same name.
+- A sample with no slot and no keyword of the paired `.required`. The intent can never match it.
+- A role that is newer than the target version.
 
-- a resource file sitting outside any language directory.
-- a language directory not named like a BCP-47 tag.
+A `.prompt` is not a template. The linter checks only its name and that it holds text.
 
-- a language directory with no resource files.
-- a legacy file type (`.rx`, `.value`, `.list`, …), not one of the seven
-  OVOS-INTENT-2 roles.
-- a `.blacklist` with no matching `.intent` to suppress.
-- a `.required` with no matching `.intent`. A `.required` pairs only with an
-  `.intent` (OVOS-INTENT-2 §4.5). An `.entity` or a `{slot}` of the same base
-  name gives it nothing to constrain.
-- a sample of an `.intent` that has no slot and contains no keyword of the
-  paired `.required`. The intent can never match that sample, so the linter
-  reports each such sample with its line (OVOS-INTENT-2 §4.5). A sample with
-  a slot is not reported, because a slot value can supply the keyword.
-- a file name that is not lowercase.
+## Target a version
 
-A `.prompt` is checked too, but not as a template, it is plain text, so only
-its naming and non-emptiness are checked, never template syntax.
-
-### Slot-set consistency
-
-OVOS-INTENT-1 §5.5 says every template of one definition MUST declare the
-identical slot set, and a tool "MUST reject" one that does not. This is restated
-normatively for each slot-bearing role: `.intent` by OVOS-INTENT-2 §4.1 and
-OVOS-INTENT-3 §5.1 ("Every template in one intent MUST declare the same set of
-named slots"), `.dialog` by OVOS-INTENT-2 §4.2.
-
-So the linter treats a divergent slot set as an **error** for both. A
-phrasing that genuinely needs a different slot, such as:
-
-```
-(play|put on) {query}
-(play|put on) {query} (on|using) {engine}
-```
-
-is **two** intents, not one: §5.5 says "place them in separate files and handle
-them individually". (The two-line block above appears as a *worked example* in
-OVOS-INTENT-3 §5.3, but that example is illustrative and itself violates the
-§5.5 MUST it does not restate. The normative rule governs.)
-
-## Targeting an older spec version
-
-A skill may need to run on a device that has not been updated. `--spec-version`
-flags any feature **newer than a target version**, so you learn before
-shipping that a skill will not work there:
+A device can run an older runtime. `--spec-version` reports features that are newer than the target:
 
 | Version | Adds |
-|---------|------|
-| `0` | the legacy, undocumented Mycroft/OVOS de-facto behaviour |
-| `1` | the formalized specs, and the `.blacklist` role |
-| `2` | `<name>` inline vocabulary references |
-| `3` | the `.prompt` role |
-| `4` | the `.required` role *(the default)* |
+| :--- | :--- |
+| 0 | the legacy behaviour |
+| 1 | the `.blacklist` role |
+| 2 | `<name>` vocabulary references |
+| 3 | the `.prompt` role |
+| 4 | the `.required` role (default) |
 
-```bash
-ovos-spec-lint my-skill/locale --spec-version 1
-```
+A newer role is a warning. A `<name>` reference with a version below 2 is an error.
 
-With `--spec-version 1`, a template using `<name>` is an **error**. A
-version-1 runtime cannot expand it.
-
-With `--spec-version 3`, a `.required` file is a **warning**. With
-`--spec-version 2`, a `.prompt` file is a warning too, and with
-`--spec-version 0` a `.blacklist` file also. An older runtime ignores a role
-it does not know, so that resource has no effect there. The default, `4`,
-flags nothing extra.
-
-## Using it as a library
-
-The CLI is a thin wrapper over `lint_locale`, which returns the findings so a
-tool can process them:
+## Use it in code
 
 ```python
 from ovos_spec_tools import lint_locale
 
 findings = lint_locale("my-skill/locale")
 for finding in findings:
-    print(finding.severity, finding.path, finding.message)
+    print(finding.severity, finding.path, finding.line, finding.message)
 
 errors = [f for f in findings if f.severity == "error"]
 ```
 
-Each `Finding` has `.severity` (`"error"` or `"warning"`), `.path`, and
-`.message`.
+`lint_locale(path, spec_version=4)` returns a list of `Finding` objects. `line` is a number only for a pipe outside a group and for a sample with no required keyword. For each other finding it is `None`.
 
-## In CI
+`validate_required_slots` and `lint_required_slots` check a `required_slots` list against the templates: a slot that no template declares is an error. `validate_slot_types` and `lint_slot_types` do the same for `slot_types`. The command does not run these checks, because a locale folder holds no such lists.
 
-Add a step that lints the locale folder of any skill you maintain:
+## Use it in CI
 
 ```yaml
-- run: pip install ovos-spec-tools
-- run: ovos-spec-lint locale
+- run: pip install uv
+- run: uvx --prerelease=allow --from ovos-spec-tools ovos-spec-lint locale
 ```
 
-A malformed template now fails the build instead of failing a user's device.
-
-## Next
-
-[API reference](api-reference.md), every public name at a glance.
-
 ---
-[← Keyword intents](intents.md) · [Home](index.md) · [Next →](api-reference.md)
+[← Keyword intents and typed slots](intents.md) · [Home](index.md) · [Next →](api-reference.md)

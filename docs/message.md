@@ -1,159 +1,118 @@
-# Bus Messages
+# Bus messages
 <!-- agent-hint
-covers: the OVOS-MSG-1 message envelope and its forward, reply and response derivations
-source: ovos_spec_tools/message.py
+covers: the OVOS-MSG-1 message envelope, its serialization and its forward, reply and response derivations
+source: ovos_spec_tools/message.py, ovos_spec_tools/session.py
 generated: no
-verify: python3 docs/check_page.py docs/message.md "<topic>.response" m.as_dict
-see: bus-namespaces.md
+verify: python3 docs/check_examples.py
+see: sessions-and-context.md
 -->
 
-The `Message` class is the on-the-wire envelope that OVOS components
-exchange: utterances coming in, intent matches going out, skills
-announcing handler outcomes, hosts dispatching to skills. The shape is
-defined by [OVOS-MSG-1][spec] and this module is the reference
-implementation.
+`Message` is the envelope that OVOS components exchange on the bus. This page describes its fields, its JSON form and the three ways to derive one message from another. [OVOS-MSG-1](https://github.com/OpenVoiceOS/architecture/blob/dev/msg-1.md) defines the shape.
 
-[spec]: https://github.com/OpenVoiceOS/architecture/blob/dev/message-object.md
+## Fields
 
-## What is in a Message
-
-Every Message is a JSON object with exactly three top-level fields:
-
-| Field | Type | Meaning |
-|---|---|---|
-| `type` | string | The topic: `ovos.intent.matched`, `speak`, `<skill_id>:<intent_name>`, … |
-| `data` | object | Topic-specific payload; shape fixed by whichever spec defines `type` |
-| `context` | object | Routing keys, the session carrier, and any layer-2 metadata |
+| Attribute | JSON key | Holds |
+| :--- | :--- | :--- |
+| `msg_type` | `type` | the topic, such as `ovos.utterance.speak` or `<skill_id>:<intent_name>` |
+| `data` | `data` | the payload of the topic |
+| `context` | `context` | routing keys, the session and other metadata |
 
 ```python
 from ovos_spec_tools import Message
 
-m = Message("speak", {"utterance": "hello"}, {"source": "skill.id"})
+message = Message("speak", {"utterance": "hello"}, {"source": "skill.id"})
 ```
 
-The constructor rejects malformed input: an empty `type`, a non-string
-`type`, or a non-`dict` `data` / `context` raise
-`MalformedMessage`. Pass the dicts by reference. They are stored
-as-is; if you need a detached copy use the derivations below.
+`data` and `context` are optional. The object keeps the dictionaries that you give, not copies.
+
+The constructor raises `MalformedMessage` when `msg_type` is not a string, or when `data` or `context` is not a dictionary. It accepts an empty `msg_type`, so that `Message("").forward(topic)` works. `serialize` rejects the empty string.
+
+Two messages are equal when their type, data and context are equal. A message has a hash. Do not change a message that is a key of a dictionary.
 
 ## Routing keys
 
-Two `context` keys mark the OVOS/handler-code boundary:
+- `context["source"]` names the producer.
+- `context["destination"]` names one receiver. When it is absent or empty, the message is a broadcast. The specification has no list form. To reach some receivers, send one message to each. The library accepts a list, because some components send one.
 
-- `source`: opaque identifier of the producer.
-- `destination`: opaque identifier (or list of identifiers) of the
-  intended consumer(s). Absent or empty means **broadcast**.
+The library does not interpret these values.
 
-The envelope treats both as opaque strings, with no parsing and no validation
-beyond "is it there". How identifiers are minted is a deployment
-concern. Hivemind, for example, uses `source` / `destination` to thread
-remote peers through the bus without OVOS itself learning about them.
+## The session
 
-## The session carrier
+`context["session"]` carries the [session](sessions-and-context.md). A message with no session belongs to the session `"default"` (`DEFAULT_SESSION_ID`), which means the device itself.
 
-`context.session` is the carrier for one conversational session: the
-unit of "this wake-word interaction" or "this HiveMind client
-connection". OVOS-MSG-1 makes two of its keys normative:
+Put a dictionary there, such as `session.to_dict()`. Do not put a `Session` object there: its `serialize` method returns a string.
 
-- `session.session_id`: string identifier. The value `"default"` is
-  **reserved** and means *originates from the device itself* (used by
-  `ovos-audio` to keep TTS local).
-- `session.lang`: BCP-47 tag for the user's preferred output language
-  (distinct from `data.lang` which describes the payload).
+## Derive a message
 
-The rest of `session`'s shape is opaque to this Message. Full Session
-structure is the job of the consumer (typically `ovos-bus-client`'s
-`Session` class or a future session spec).
+Each method returns a new message of the same class, with a deep copy of the context.
 
-**Absent session = `session_id: "default"`.** A Message with no
-`session` in its context is treated the same as one carrying the
-reserved value. Producers don't have to emit a session for
-device-local messages.
+### forward(msg_type, data=None)
 
-## The three derivations
-
-Each derivation returns a new Message with the right routing/session
-fields for its role. The runtime class is preserved: subclasses of
-`Message` get back instances of their own subclass.
-
-### `forward(type, data)`: relay under a new topic
-
-Keeps `context` (including `source`, `destination`, and `session`)
-exactly as it was. The forwarder does **not** become the new `source`;
-the original producer remains named.
+Sends the event on under a new topic. `source` and `destination` do not change.
 
 ```python
-ack = m.forward("ovos.utterance.handled", {"id": "u-7"})
-# ack.context == m.context  (deep-copied)
+next_message = message.forward("ovos.utterance.handled")
+next_message.context   # {'source': 'skill.id'}
 ```
 
-### `reply(type, data, context=None)`: send back to the asker
+### reply(msg_type, data=None, context=None)
 
-Copies `context`, then swaps the routing keys so the new Message is
-addressed back to the original producer:
-
-- the new `destination` is the old `source`;
-- the new `source` is the old `destination` (the first entry if it was
-  an array; exact choice is implementation-defined).
-
-Other `context` keys, including `session`, pass through unchanged. The
-optional `context` argument is overlaid before the swap, matching
-`ovos-bus-client.Message.reply` behaviour:
+Sends a message back to the producer. The library adds `context` to the copy, then swaps the routing keys:
 
 ```python
-ack = m.reply("speak", {"utterance": "got it"})
-# ack.context["source"] == m.context["destination"]
-# ack.context["destination"] == m.context["source"]
+request = Message("ovos.ping", {}, {"source": "A", "destination": "B"})
+request.reply("ovos.pong").context   # {'source': 'B', 'destination': 'A'}
 ```
 
-### `response(data, context=None)`: sugar for `.response`-suffixed reply
+When the destination is a list, its first entry becomes the new source. A request with no destination keeps its source and gets the same value as its destination.
 
-A response is a `reply` whose topic is the source topic with
-`.response` appended. Used by request/response chains so an observer
-can recognize the answer:
+### response(data=None, context=None)
+
+This is a `reply` with `.response` after the topic:
 
 ```python
-res = Message("ovos.intent.list").response({"intents": ["..."]})
-res.msg_type   # 'ovos.intent.list.response'
+Message("ovos.intent.list").response({"intents": []}).msg_type
+# 'ovos.intent.list.response'
 ```
 
-## Serialization
+The method logs a warning for a topic that ends in `.response` or holds `:`. The specification does not define a response for these topics. Use `reply` with a topic of your own.
 
-`serialize()` produces a single UTF-8 JSON object per [OVOS-MSG-1
-§6][spec]:
+### The live session
+
+When the message has a session, or has a session object bound to it, the derived message gets the live state from [`SessionManager`](sessions-and-context.md#sessionmanager):
+
+- For the default session, it gets the stored default session.
+- For a named session that is bound to the source message, it gets a dictionary with the state of that session object.
+- For a named session that is not bound, the copy does not change.
+
+A `session` that you give in the `context` argument of `reply` or `response` stays as you gave it.
+
+## JSON form
 
 ```python
-wire = m.serialize()
-recovered = Message.deserialize(wire)
-assert recovered == m
+wire = message.serialize()
+assert Message.deserialize(wire) == message
 ```
 
-Nested objects in `data` / `context` that expose a `.serialize()`
-method (the duck-typed protocol used by `ovos-bus-client.Session` and
-similar carriers) are converted before JSON encoding. `Message`
-itself doesn't know about Session or any specific carrier type, but
-its `.serialize()` walks containers and calls the method when present.
+`serialize` returns one JSON object as a string. It replaces each object that has a `serialize` method with the result of that method. It raises `MalformedMessage` for a topic that breaks the type syntax, and `ValueError` for a number that is not finite.
 
-For a JSON-decoded view without the string intermediate, `m.as_dict`
-returns the same envelope as a dictionary:
+`message.as_dict` gives the same envelope as a dictionary.
 
-```python
-m.as_dict   # {'type': 'ovos.test', 'data': {...}, 'context': {...}}
-```
+`Message.deserialize(payload)` takes a string, bytes or a dictionary. It raises `MalformedMessage` for:
 
-`deserialize` rejects a malformed payload as `MalformedMessage`:
-unparsable JSON, a root that is not an object, a missing `type`, a
-`type` that is not a string or breaks the OVOS-MSG-1 §2.1 syntax, and a
-`data` or `context` that is not an object. It ignores an unknown
-top-level key. `serialize` rejects the same `type` values.
+- text that is not valid JSON
+- bytes that are not UTF-8
+- `NaN`, `Infinity` or a number that is too large
+- a frame that nests too deeply for the parser
+- a root that is not an object
+- a missing `type`, or a `type` that breaks the syntax
+- a `data` or `context` that is not an object. An absent or `null` value is accepted, and it becomes an empty dictionary.
 
-The §2.1 syntax is non-empty segments of ASCII letters, digits, `_` and
-`-`, joined by single `.` or `:`. The constructor does not check it, so
-`Message("")` works as a placeholder for `forward`.
+It ignores unknown keys at the top level. It does not check the numbers of a dictionary that you give. `MalformedMessage` is a `ValueError` and also an `AssertionError`.
 
-`is_valid_type(value)` applies the same rule and returns a `bool`. A
-producer that builds a topic from a value it does not control calls it
-before it emits:
+## Topic syntax
+
+A topic is one or more parts of ASCII letters, digits, `_` and `-`, joined by one `.` or `:`. `is_valid_type` tests a value:
 
 ```python
 from ovos_spec_tools import is_valid_type
@@ -164,90 +123,13 @@ is_valid_type("a.b\n")                       # False
 is_valid_type(None)                          # False
 ```
 
-`deserialize` accepts `str` and `bytes`, and an already-parsed `dict`
-skips the JSON step. Text and bytes must be finite UTF-8 JSON: `NaN`,
-`Infinity`, `-Infinity`, a number that overflows to infinity, bytes that
-are not UTF-8 and a frame nested too deeply for the parser raise
-`MalformedMessage` (§6). A parsed `dict` is not checked for numbers.
+## Limits of the envelope
 
-## A note on correlation
+There is no message ID and no link from a reply to its request. To match them, compare the `.response` topic and the session ID.
 
-There is **no** per-message identifier, no in-reply-to chain, no
-host-managed request/response bookkeeping. Messages on the bus are
-fully asynchronous. The `.response` suffix and the preserved `session`
-give you enough raw material to do your own correlation if you need
-it: match an incoming `<topic>.response` against an outstanding
-request in the same `session_id`.
+The class has no transport, encryption, delivery guarantee or order guarantee. `ovos-bus-client` gives the websocket transport.
 
-Components that need per-conversation state track it themselves keyed
-on `session.session_id`. A Message on the bus is **self-contained**;
-any state a later consumer needs is either inside the Message or kept
-by some component out of band. It is never recovered by a hidden host-side
-correlation index.
-
-## What this module does not do
-
-By design, no transport (websocket, queue, …), no encryption, no
-authentication, no delivery guarantees, no ordering guarantees, no
-session lifecycle, no identifier-assignment policy. Each of those is
-out of scope for the envelope and belongs in the layer that consumes
-it: `ovos-bus-client` for the websocket transport, layer-2 systems
-(HiveMind) for multi-tenant routing, and individual subsystems for their
-own per-session state.
-
-## Subclassing
-
-`Message` is designed to be subclassed. Both `deserialize` (a
-classmethod) and `forward` / `reply` / `response` return instances of
-the runtime class, so a transport-layer subclass propagates through
-derivation chains without losing identity:
-
-```python
-class TransportMessage(Message):
-    def serialize(self):
-        body = super().serialize()
-        # add framing, encryption, … here
-        return body
-
-m = TransportMessage("ovos.test")
-forwarded = m.forward("ovos.next")
-assert isinstance(forwarded, TransportMessage)
-```
-
-This is exactly how `ovos-bus-client.Message` is expected to extend
-the spec primitive once it adopts this class.
-
-## Spec section map
-
-Every part of the `Message` API traces to a specific OVOS-MSG-1
-clause. The module's docstrings cite these inline; this table is the
-quick index.
-
-| API surface | OVOS-MSG-1 § | What it implements |
-|---|---|---|
-| `Message(type, data, context)` | §2, §2.1-§2.3 | the three-field envelope; constructor type checks |
-| `MalformedMessage` (constructor) | §2.1-§2.3 | reject non-string `type`, non-dict `data`/`context` |
-| `msg_type` / `data` / `context` | §2 | the wire fields `type` / `data` / `context` |
-| `context["source"]` / `["destination"]` | §3, §3.2-§3.4 | opaque routing keys, carried not parsed |
-| `context["session"]` | §4 | session carrier (inner shape owned by OVOS-SESSION-1) |
-| `DEFAULT_SESSION_ID` | §4.1 | the reserved `"default"` session id |
-| `forward(type, data)` | §5.1 | relay, context preserved unchanged (deep-copied) |
-| `reply(type, data, context)` | §5.2 | swap routing keys, address back to the asker |
-| `response(data, context)` | §5.3 | `.response`-suffixed reply |
-| (no correlation API) | §5.4 | messages are fully async; no host-side correlation |
-| `serialize()` | §6 | single UTF-8 JSON object, finite numbers only |
-| `as_dict` | §2, §6 | JSON-decoded envelope view |
-| `deserialize(payload)` | §6, §7 | parse + reject malformed payloads |
-| `MalformedMessage` (deserialize) | §7 | the consumer "MUST reject" rules |
-
-## See also
-
-- [Bus namespaces](bus-namespaces.md), `SpecMessage`, `MIGRATION_MAP`,
-  and the transparent legacy↔`ovos.*` bridge that rides on top of these
-  derivations (`forward` for the handler-lifecycle trio, `reply` for the
-  stop pong, and so on).
-- [Spec traceability](spec-traceability.md), every public symbol in
-  `ovos-spec-tools` mapped to its authoritative spec section.
+A subclass keeps its class through `deserialize`, `forward`, `reply` and `response`.
 
 ---
 [← Language matching](language-matching.md) · [Home](index.md) · [Next →](sessions-and-context.md)
