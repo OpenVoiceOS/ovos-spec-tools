@@ -1,25 +1,13 @@
-# 3. Locale resources
+# Locale resources
 <!-- agent-hint
-covers: how LocaleResources finds and loads the files of a locale folder
+covers: the locale folder, its file roles, and how LocaleResources finds and loads the files
 source: ovos_spec_tools/resources.py
 generated: no
-verify: python3 docs/check_page.py docs/locale-resources.md
+verify: python3 docs/check_examples.py
 see: dialog.md
 -->
 
-> **Spec coverage.** This chapter is the reference for **OVOS-INTENT-2: Locale
-> Resource Formats** (`resources.py`). `LocaleResources` is the *conformant
-> loader* of OVOS-INTENT-2 §5: it discovers languages (§5.1 / §2), locates a
-> file under the override precedence (§5.2 / §2.1), applies the common reader
-> (§5.3 / §3), applies the per-format rule (§5.4 / §4), and rejects an empty
-> file (§5.5 / §5).
->
-> Template expansion is delegated to the OVOS-INTENT-1
-> Expander ([chapter 2](templates.md)).
-
-A skill ships its localized text as plain-text files under a `locale/` folder.
-This chapter covers what those files are and how `LocaleResources` loads them.
-It is the implementation of OVOS-INTENT-2.
+A skill ships its text as plain files in a `locale/` folder. This page describes the folder of [OVOS-INTENT-2](https://github.com/OpenVoiceOS/architecture/blob/dev/intent-2.md) and the loader, `LocaleResources`.
 
 ## The folder layout
 
@@ -28,73 +16,46 @@ my-skill/
 └── locale/
     ├── en-US/
     │   ├── play.intent
+    │   ├── play.blacklist
+    │   ├── play.required
     │   ├── confirm.dialog
     │   ├── media.entity
-    │   ├── yes.voc
-    │   ├── play.blacklist
-    │   └── play.required
-    ├── pt-PT/
-    │   └── …
-    └── de-DE/
-        └── …
+    │   └── yes.voc
+    └── pt-PT/
+        └── ...
 ```
 
-One subdirectory per language, named with a **BCP-47 tag** (`en-US`, `pt-PT`,
-`zh-Hans`). A language directory may itself contain subdirectories. They are
-an authoring convenience and carry no meaning. A recursive search finds a
-resource.
+- Each language has one directory, named with a BCP-47 tag such as `en-US`.
+- A language directory can have subdirectories. The loader searches all of them.
+- The base name and the extension together identify a resource. `play.intent` and `play.dialog` are two resources.
+- Two files with the same name and extension in one language tree are an error.
 
-A resource is identified by its **`(role, base name)`** pair,
-so `confirm.intent` and `confirm.dialog` are two distinct resources.
+## File roles
 
-## The seven roles
+| Extension | Named slots | Content |
+| :--- | :--- | :--- |
+| `.intent` | yes | sentences that start one action of a skill |
+| `.dialog` | yes | phrases that the assistant speaks |
+| `.entity` | no | values for a slot |
+| `.voc` | no | a named set of words or phrases |
+| `.blacklist` | no | phrases that stop an intent |
+| `.required` | no | keywords, one of which the utterance must hold |
+| `.prompt` | yes | one whole text for a language model |
 
-The file extension is a resource's **role**:
+The first six roles hold one [template](templates.md) on each line. A line that starts with `#` and an empty line are ignored. The file is UTF-8, with or without a byte-order mark.
 
-| Role | Extension | Slots? | What it is |
-|------|-----------|--------|------------|
-| Intent | `.intent` | yes | training samples for one skill action |
-| Dialog | `.dialog` | yes | phrases the assistant speaks back |
-| Entity | `.entity` | no | example values for a slot |
-| Vocabulary | `.voc` | no | a named keyword / phrase set |
-| Blacklist | `.blacklist` | no | phrases that suppress an intent |
-| Required | `.required` | no | keywords of which one must occur for an intent to match |
-
-| Role | Extension | Slots? | What it is |
-|------|-----------|--------|------------|
-| Prompt | `.prompt` | yes | a whole-file prompt for a language model |
-
-The first six are **lists of templates** ([chapter 2](templates.md)), one
-per line, with `#` comment lines and blank lines ignored. `.intent` and
-`.dialog` are **slot-bearing** (they may use `{name}`). `.entity`, `.voc`,
-`.blacklist` and `.required` are **slot-free**.
-
-`.prompt` is the exception: not a template list but **one whole-file document**
-read verbatim. Every line, including `#` and blank lines, is kept. It carries
-`{name}` substitution points but is otherwise plain text ([chapter 4](dialog.md)).
-
-Legacy OVOS file types (`.rx`, `.value`, `.list`, …) are deliberately *not*
-roles here. The linter flags them ([chapter 7](linting.md)).
+A `.prompt` file is different. The loader returns the whole text, `#` lines and empty lines included. Its slots are written `{{name}}` ([Dialog](dialog.md#render-a-prompt)).
 
 ## Required keywords and required slots
 
-A `.blacklist` and a `.required` of the same base name as an `.intent` both
-constrain that intent alone (OVOS-INTENT-2 §4.3, §4.5). Both use the same
-occurrence rule: a phrase occurs when its words appear in the utterance as a
-contiguous sequence of whole words. The phrase `art` does not occur in
-`start`. The logic is inverted:
+A `.blacklist` and a `.required` with the base name of an `.intent` both limit that intent. Both use the same test: a phrase *occurs* when its words are in the utterance, in order, as whole words. `art` does not occur in `start`.
 
-| File | The intent is rejected when |
-|------|-----------------------------|
-| `play.blacklist` | **any** listed phrase occurs |
-| `play.required` | **no** listed keyword occurs |
+| File | The specification rejects the intent when |
+| :--- | :--- |
+| `play.blacklist` | one of its phrases occurs |
+| `play.required` | none of its keywords occurs |
 
-Both are hard rejections. The intent score has no effect on them.
-
-A `.required` anchors an intent to words that the utterance must contain. An
-intent about one philosopher names that person in its templates, but a
-sentence-embedding engine also matches the same question about another
-person. A `.required` that lists the name forms stops this:
+The library loads both files. An intent engine applies them. For a `.required` file, `required_keywords_reject` does the test:
 
 ```
 # philosopher_dates.required
@@ -106,22 +67,15 @@ aristoteles
 ```python
 from ovos_spec_tools import LocaleResources, required_keywords_reject
 
+res = LocaleResources("my-skill/locale")
 keywords = res.load_required_keywords("philosopher_dates", "en-US")
 required_keywords_reject("when was aristotle born", keywords)  # False
 required_keywords_reject("when was einstein born", keywords)   # True
 ```
 
-`load_required_keywords` returns the union of the sample sets of all lines.
-That set is the `required_keywords` field of the intent registration
-(OVOS-INTENT-4 §6.1). An empty set is no requirement, so
-`required_keywords_reject` never rejects with it. A `.required` has no slot
-role: it pairs only with an `.intent`, and a `{slot}` in it is malformed.
+An empty keyword list never rejects. A missing file raises `FileNotFoundError`, and then the intent has no keyword rule.
 
-Required **slots** need no file. A slot is required when it occurs in every
-expanded sample of the `.intent` (OVOS-INTENT-3 §5.3). A slot in an optional
-group `[x]`, in only some branches of an alternative, or in only some lines is
-not required. `derive_required_slots` computes the set for the
-`required_slots` field of the registration:
+Required *slots* need no file. A slot is required when it is in every sample of the intent. `derive_required_slots` computes this set:
 
 ```python
 from ovos_spec_tools import derive_required_slots
@@ -130,106 +84,54 @@ derive_required_slots(["play {query} [on {engine}]",
                        "i want to hear {query}"])   # frozenset({'query'})
 ```
 
-## Loading with `LocaleResources`
+## Load the files
 
 ```python
 from ovos_spec_tools import LocaleResources
 
 res = LocaleResources("my-skill/locale")
-```
-
-The **language is given per call**, not at construction. A locale folder is a
-skill's multilingual unit, so one `LocaleResources` serves every language:
-
-```python
 res.load_intent("play", "en-US")
-res.load_intent("play", "pt-PT")     # same instance
+res.load_intent("play", "pt-PT")     # the same object
 ```
 
-Installed **skill** and **core** resources are snapshotted for the lifetime of
-the `LocaleResources` instance -- not the process: a new instance built later
-in the same process sees the tree as it is then. `LocaleResources` reads and
-indexes those trees at construction and retains their raw lines, dialogs, and
-prompts in memory. When
-no user resource tree is configured, it also pre-expands valid intent, entity,
-vocabulary, blacklist, and required-keyword resources. This avoids filesystem discovery and
-parsing in the runtime intent path. Recreate the instance after installing or
-editing skill/core resources; there is intentionally no refresh operation for
-package-owned data. A file that cannot be read at construction (invalid UTF-8,
-say) does not fail construction: the error is raised when that resource is
-actually requested, so one bad file in an unused language cannot take down
-every other language.
-
-A process that uses one or two languages can pass `langs`.
-`LocaleResources(locale_dir, langs=["en"])` reads and snapshots only the
-language directories those tags resolve to, so `en-US` finds `en/`. A load
-also resolves the directory name of one source against the other sources, so
-the snapshot also holds the directories that those names resolve to. For
-example, take `langs=["pt"]`, a skill tree with `pt-BR/`, and a core tree with
-`pt-BR/` and `pt-PT/`. The snapshot holds all three directories.
-
-A request that resolves outside the snapshot raises `LookupError`, which names
-the language and the `langs` of the instance. A request that falls back into a
-snapshotted directory is served: with `langs=["en-US"]` and no `en-GB/`
-directory, a request for `en-GB` reads `en-US/`. `find`, `load_dialog` and
-`load_prompt` also serve a file from the live user tree for any language. The
-other methods expand against the snapshot, so they raise for a language
-outside it.
-
-The optional **user** resource tree is deliberately different. It remains
-live and is checked on every call, so a user override can be created, edited,
-or removed without rebuilding the installed-resource snapshot. A live user
-`.voc` override also re-expands a static intent that references it. When a user
-tree is configured, expanded results are therefore computed per call against
-the in-memory static snapshot and the current user files instead of being
-retained.
-
-The load methods:
+You give the language on each call, so one object serves all the languages of a skill.
 
 | Method | Returns |
-|--------|---------|
-| `load_intent(name, lang)` | the union of every template's sample set, slots intact |
-| `load_entity(name, lang)` | the expanded value set |
-| `load_vocabulary(name, lang)` | the expanded phrase set |
-| `load_blacklist(name, lang)` | the expanded phrase set |
-| `load_required_keywords(name, lang)` | the expanded keyword set |
+| :--- | :--- |
+| `load_intent(name, lang)` | the samples of all templates, with slots |
+| `load_entity(name, lang)` | the expanded values |
+| `load_vocabulary(name, lang)` | the expanded phrases |
+| `load_blacklist(name, lang)` | the expanded phrases |
+| `load_required_keywords(name, lang)` | the expanded keywords |
+| `load_dialog(name, lang)` | the phrases as written, not expanded |
+| `load_prompt(name, lang)` | the whole `.prompt` text |
+| `vocabularies(lang)` | a dictionary of each `.voc` name to its lines |
+| `entities(lang)` | a dictionary of each `.entity` name to its values |
+| `vocabulary_keywords(lang)` | `(name, entity, aliases)` for each `.voc` line |
+| `entity_keywords(lang)` | `(name, entity, aliases)` for each `.entity` line |
+| `voc_list(name, lang)` | the phrases of a `.voc`, or `[]` |
+| `voc_match(utterance, name, lang)` | `True` when a phrase of the `.voc` occurs |
+| `remove_voc(utterance, name, lang)` | the utterance without the phrases of the `.voc` |
+| `find(name, extension, lang)` | the path of the file, or `None` |
 
-| Method | Returns |
-|--------|---------|
-| `load_dialog(name, lang)` | the raw phrase strings, **not** expanded (see below) |
-| `load_prompt(name, lang)` | the whole `.prompt` file as one string |
-| `vocabularies(lang)` | every `.voc`, as a `name → templates` dict |
-| `entities(lang)` | every `.entity`, as a `name → values` dict |
+A `<name>` reference in an `.intent` reads the `.voc` files of the same language. You do not give the vocabularies.
 
-`.intent`, `.entity`, `.voc`, `.blacklist`, and `.required` are expanded at load time. A
-`.dialog` is **not**. Its phrases are returned verbatim, because expansion
-happens once per spoken response, on the single phrase chosen
-([chapter 4](dialog.md)).
+## Errors
 
-A `.prompt` is returned as the whole file, for a
-prompt renderer to fill ([chapter 4](dialog.md)).
+- A missing file raises `FileNotFoundError`.
+- An empty file raises `MalformedResource`.
+- Two files with one name and extension in one language tree raise `MalformedResource`.
+- A slot in an `.entity`, `.voc`, `.blacklist` or `.required` file raises `MalformedResource`.
+- A malformed template raises `MalformedTemplate`.
+- A line with a `|` outside a group is skipped with a warning. When no line is left, the loader raises `MalformedResource`.
 
-`<name>` references inside an `.intent` resolve automatically against the
-`.voc` files of the same language, you do not pass vocabularies yourself.
+## Override order
 
-A missing resource raises `FileNotFoundError`. A malformed one raises
-`MalformedResource`, each case tied to a spec MUST:
+Three folders can hold a resource. The first match wins, and it replaces the whole file of a lower level:
 
-- an **empty file**, OVOS-INTENT-2 §5 ("every file MUST contribute at least
-  one template").
-- a **duplicate `(role, base name)`** in one language tree, §2 ("MUST NOT share
-  a base name anywhere within one language directory tree").
-- a **named slot in a slot-free role**, §4.3 and §4.5
-  (`.entity`/`.voc`/`.blacklist`/`.required` are the slot-free format).
-
-## Override precedence
-
-A resource may come from three places (OVOS-INTENT-2 §2.1), highest priority
-first. **First match wins**, and an override replaces the whole lower file:
-
-1. **user**: per-user overrides, under a path the assistant decides.
-2. **skill**: the files bundled with the skill.
-3. **core**: fallback files shipped by the assistant framework.
+1. `user_locale`: the files of one user.
+2. `skill_locale`: the files of the skill.
+3. `core_locale`: the fallback files of the assistant.
 
 ```python
 res = LocaleResources(
@@ -239,39 +141,46 @@ res = LocaleResources(
 )
 ```
 
-A file at a higher level replaces the whole lower-level file with the same
-`(role, base name)`. The user-data path is **assistant-defined**. This package
-takes it as a parameter and imports no configuration of its own. Skill and
-core changes require a new `LocaleResources` instance; user changes do not.
+The library has no default paths. The caller gives each folder.
 
-## Smart language fallback
+## Cache and snapshot
 
-OVOS-INTENT-2 §2.2 is explicit that fallback is **non-normative**: a loader
-*SHOULD* prefer an exact match and *MAY* fall back to the nearest available
-language. `LocaleResources` implements that suggested fallback.
+The constructor reads the skill and core folders one time and keeps their content in memory. To see a change in these folders, make a new object. A file that the constructor cannot read does not stop the constructor. The error comes when you ask for that resource.
 
-When a skill has no directory for the requested language, it resolves to the
-**nearest available** language instead. A request for `en-AU` loads `en-US`.
-Static resolution is retained per requested language, so the same instance can
-serve an exact language and a fallback one side by side without repeating
-installed-directory discovery. The live user tree is still resolved on every
-call.
+The user folder is live. The loader reads it on each call.
+
+With no user folder, the first load of a language expands all the `.intent` and slot-free files of that language and keeps the results. With a user folder, each call expands the files again.
+
+The `langs` argument limits the folders that the constructor reads. `LocaleResources(folder, langs=["en"])` reads only the directories that `en` resolves to. A request that resolves outside this set raises `LookupError`. `find`, `load_dialog` and `load_prompt` still return a file from the user folder for any language.
+
+## Language fallback
+
+When there is no directory for a language, the loader uses the nearest one, when it is near enough:
 
 ```python
-res.load_intent("play", "en-AU")   # finds en-US/ if there is no en-AU/
+res.load_intent("play", "en-AU")   # reads en-US/ when there is no en-AU/
 ```
 
-The nearness logic is [language matching](language-matching.md). Two knobs on
-the constructor:
+Two constructor arguments control this:
 
-- `max_language_distance`: how far a fallback may reach (default 10). `0`
-  disables the fallback, leaving exact matches only.
-- `lang_resolver`: a `(target, available, max_distance) -> str | None`
-  callable, defaulting to `closest_lang`. Replace it to change the policy.
+- `max_language_distance` (default 10) is the largest [distance](language-matching.md) that the loader accepts. With `0`, only a tag at distance 0 matches.
+- `lang_resolver` is a function `(target, available, max_distance) -> str | None`. The default is `closest_lang`.
 
-## Next
+`find_lang_dir(base_path, lang)` applies the same rule to one folder of language directories. `iter_locale_dirs(root, native_langs=None)` yields `(lang, path)` for each directory in `<root>/locale/`.
 
-[Dialog](dialog.md), turning a loaded `.dialog` into a spoken sentence.
+## Match text without a loader
+
+These functions are the tools of `voc_match`:
+
+| Function | Does |
+| :--- | :--- |
+| `normalize_for_match(text)` | lowercase, no accents, no punctuation |
+| `utterance_contains(utterance, samples)` | tests if a sample occurs as whole words |
+| `strip_samples(utterance, samples)` | removes the samples, longest first, ignoring case |
+| `split_unspaced(text)` | splits Chinese, Japanese, Thai, Lao, Khmer and Myanmar text into characters |
+| `keyword_form(line)` | gives one line as `(entity, aliases)` |
+
+`utterance_contains` and `voc_match` take `strip_diacritics` and `strip_punct`. Set `strip_diacritics=False` for a language where accents change the meaning, such as French `ou` and `où`. They take `exact=True` to match the whole utterance.
 
 ---
 [← Sentence templates](templates.md) · [Home](index.md) · [Next →](dialog.md)

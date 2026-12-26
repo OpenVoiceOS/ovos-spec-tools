@@ -1,242 +1,171 @@
-# 2. Sentence templates
+# Sentence templates
 <!-- agent-hint
-covers: the sentence template grammar and how expand and iter_expand read it
+covers: the sentence template grammar and how expand, iter_expand and inline_keywords read it
 source: ovos_spec_tools/expansion.py
 generated: no
-verify: python3 docs/check_page.py docs/templates.md
+verify: python3 docs/check_examples.py
 see: locale-resources.md
 -->
 
-> **Spec coverage.** This chapter is the reference for **OVOS-INTENT-1: the
-> Sentence Template Grammar** (`expansion.py`). `expand()` is the *Expander*
-> conformance role of OVOS-INTENT-1 §7: it implements the token set of §3, the
-> enumeration algorithm of §4.1, and the malformed-form rejection of §3.6.
+A *sentence template* is a short string that stands for a set of sentences. This page describes the grammar of [OVOS-INTENT-1](https://github.com/OpenVoiceOS/architecture/blob/dev/intent-1.md) and the functions that expand it.
 
-A **sentence template** is a compact string that stands for a set of
-sentences. It is the grammar of OVOS-INTENT-1, and it is the foundation of this
-package: resource files are lists of templates, and the dialog renderer
-renders them.
-
-`expand()` is the whole interface:
+`expand(template)` returns the *sample set*: the list of the distinct sentences that the template denotes, in the order in which `expand` makes them.
 
 ```python
-from ovos_spec_tools import expand, MalformedTemplate
+from ovos_spec_tools import expand
+
+expand("(turn|switch) [the] (light|fan)")
+# ['turn the light', 'switch the light', 'turn light', 'switch light',
+#  'turn the fan', 'switch the fan', 'turn fan', 'switch fan']
 ```
 
-`expand(template)` returns the **sample set**, the finite list of sentences
-the template denotes.
+The specification defines which sentences are in the set, not their order.
 
-## The four tokens
+## Literal words
 
-A template is literal words interspersed with four kinds of token.
-
-### Literal words
-
-Anything that is not a token is literal text, matched verbatim:
+Text that is not a token stays as it is:
 
 ```python
 expand("turn on the lights")
 # ['turn on the lights']
 ```
 
-### Alternatives: `(a|b|c)`
+## Alternatives: `(a|b|c)`
 
-Parentheses hold branches separated by `|`; each combination takes one branch:
+A group holds branches, separated by `|`. Each sample takes one branch. A branch can be empty:
 
 ```python
 expand("(turn on|switch on|enable) it")
 # ['turn on it', 'switch on it', 'enable it']
-```
 
-A branch may be empty: `(please|)` means "please, or nothing":
-
-```python
 expand("(please|) help me")
 # ['please help me', 'help me']
 ```
 
-### Optionals: `[x]`
+A group with one branch, such as `(word)`, is not an error. The expander logs a warning and reads it as `word`.
 
-`[x]` is exactly `(x|)`: the segment is included or omitted:
+## Optionals: `[x]`
+
+`[x]` is the same as `(x|)`. Groups can nest:
 
 ```python
 expand("turn on [the] lights")
 # ['turn on the lights', 'turn on lights']
-```
 
-Groups nest freely:
-
-```python
 expand("turn on [(all|every) ]light[s]")
 # ['turn on all lights', 'turn on lights', 'turn on every lights',
 #  'turn on all light', 'turn on light', 'turn on every light']
 ```
 
-### Named slots: `{name}`
+## Named slots: `{name}`
 
-A `{name}` slot is a placeholder for a value that varies, such as a song
-title or a city. It is **opaque**: expansion carries it through untouched and never
-enumerates it.
+A slot is a place for a value that changes, such as a song title. The expander does not change it:
 
 ```python
 expand("(play|put on) {query}")
 # ['play {query}', 'put on {query}']
 ```
 
-Who fills a slot, and when, depends on the file role: an intent engine fills it
-from speech; a skill fills a dialog slot before the phrase is spoken. Expansion
-itself never does.
+A name starts with a lowercase letter and holds lowercase letters, digits and underscores. `{{name}}` is the same slot as `{name}`.
 
-A slot that occurs in every sample of an intent is a **required** slot
-(OVOS-INTENT-3 §5.3). In `play {query} [on {engine}]`, `{query}` is required
-and `{engine}` is optional, because the sample `play {query}` does not have
-it. `derive_required_slots` computes this set
-([chapter 3](locale-resources.md)).
+A slot can have a type prefix, as in `{number:level}`. The samples hold the slot without the prefix:
 
-### Vocabulary references: `<name>`
+```python
+expand("set the volume to {number:level}")
+# ['set the volume to {level}']
+```
 
-`<name>` (OVOS-INTENT-1 §3.7) pulls in a named **vocabulary**, a reusable set
-of phrasings, and expands it in place. Pass the vocabularies as a dict:
+The registered types are `number`, `duration`, `date`, `color`, `language`, `location` and `timezone`. The expander logs a warning for another type and reads the slot with no type. See [typed slots](intents.md#typed-slots) for the value of each type.
+
+A slot that is in every sample of an intent is a *required* slot. `derive_required_slots` finds these slots ([Locale resources](locale-resources.md#required-keywords-and-required-slots)).
+
+## Vocabulary references: `<name>`
+
+`<name>` inserts a named set of phrases. Give the sets as a dictionary:
 
 ```python
 expand("<greeting> [there]", {"greeting": ["hello", "hi", "hey"]})
 # ['hello there', 'hi there', 'hey there', 'hello', 'hi', 'hey']
 ```
 
-This is how you avoid repeating the same `(hello|hi|hey)` group across many
-templates: define it once as a vocabulary, reference it as `<greeting>`. A
-vocabulary may itself contain `<name>` references; they resolve recursively
-(§4.1 step 1). A reference must resolve to a **slot-free** set, a vocabulary
-may not introduce a `{slot}`, and a single-member vocabulary substitutes its
-bare member rather than a one-branch group.
+A vocabulary can refer to other vocabularies. It cannot hold a slot.
 
-## How expansion works: the §4.1 algorithm
-
-`expand()` follows OVOS-INTENT-1 §4.1 exactly, in order:
-
-1. **Resolve `<name>` references** to alternative groups (recursively).
-2. **Rewrite `[x]` as `(x|)`**: an optional is sugar for an empty branch.
-3. **Cartesian product** of the innermost `(...)` groups, repeated until no
-   parenthesis remains.
-4. **Normalize whitespace**: collapse runs of spaces, strip the ends (this is
-   what removes the double space an empty branch leaves behind).
-5. **De-duplicate**, preserving first-seen order.
-
-Worked through on `(turn|switch) [the] (light|fan)`: three 2-branch groups
-once `[the]` becomes `(the|)`, so `2×2×2 = 8` combinations collapse (after
-whitespace normalization) to the 8-sentence sample set of §4.2:
+`inline_keywords(template, vocabularies)` replaces only the references and returns the template. Use it for an engine that expands templates itself:
 
 ```python
-expand("(turn|switch) [the] (light|fan)")
-# ['turn the light', 'switch the light', 'turn light', 'switch light',
-#  'turn the fan', 'switch the fan', 'turn fan', 'switch fan']
+from ovos_spec_tools import inline_keywords
+
+inline_keywords("<turn_on> [the] {name}", {"turn_on": ["turn on", "switch on"]})
+# '(turn on|switch on) [the] {name}'
 ```
 
-The **sample set is a set**: §4 defines its membership, not an ordering. So
-the eight sentences are exactly those of §4.2, the sequence above is just the
-order `expand()` happens to emit them in. Throughout, `{name}` slots are
-**opaque**: carried through and never enumerated (§4.1 final note).
+This function does not check the template. A reference to an unknown vocabulary becomes plain text. With `max_values`, a larger vocabulary raises `MalformedTemplate`.
+
+## The expansion steps
+
+1. Read `{{name}}` as `{name}` and remove type prefixes.
+2. Check the brackets, the names and the position of each `|`.
+3. Replace each `<name>` reference with the members of the vocabulary.
+4. Read `[x]` as `(x|)`.
+5. Combine the branches of all groups.
+6. Join the words of each sample with single spaces.
+7. Remove repeated samples.
 
 ## Plain sentences and repeated templates
 
-A template with none of the grammar characters `( ) [ ] { } < > |` is a plain
-sentence. Its sample set is the sentence itself with its whitespace
-normalized, so `expand()` returns it without parsing it. The §3.6 sample
-checks still apply: a blank line raises `MalformedTemplate`. Most lines an
-intent engine receives are plain: they are samples a skill already expanded.
+A template with none of the characters `( ) [ ] { } < > |` is a plain sentence. `expand` does not parse it. It only normalizes the spaces and checks that the sample is not empty.
 
-One process often expands the same line several times: a skill checks its
-templates while it loads, and the intent engines in the same process expand
-them again when they receive them. `expand()` keeps the sample set of each
-template that has no `vocabularies` argument, keyed by the template and the
-direction, and returns a new list from it on the next call. `iter_expand()`
-reads a kept sample set too, but keeps none itself.
+`expand` keeps the sample set of each template that it expands with no vocabularies. The key is the template and the direction. The next call returns a new list from this cache. `iter_expand` reads the cache, but it does not write to it.
 
-- A template expanded with `vocabularies` is expanded every time, because a
-  vocabulary can change between calls.
-- A malformed template is not kept. It raises `MalformedTemplate` on every
-  call.
-- A template whose expansion logs a §3.6 warning is not kept, so that every
-  call logs the warning.
-- The cache holds at most 100,000 samples and at most 16,000,000 characters
-  (each template and each sample), oldest template first out. It does not keep
-  a template whose samples are more than a quarter of the sample bound, or
-  whose characters are more than a quarter of the character bound.
+- A template that uses `vocabularies` is expanded on each call.
+- A template that raises or logs a warning is not kept.
+- The cache holds at most 100,000 samples and 16,000,000 characters. The template that was used least recently goes out first.
+- A template whose samples are more than a quarter of one of these limits is not kept.
 
-## The input model
+## Input and output direction
 
-The grammar is built for **voice**. Templates and the utterances matched
-against them are assumed already *ASR-normalized*: lowercase, alphanumeric
-words, single spaces, no punctuation. This package **expands; it does not
-normalize**. Normalization happens upstream.
+Templates have a direction. An *input* template is one that an engine matches, such as an `.intent`, `.voc` or `.entity` line. An *output* template is one that the assistant speaks, which is a `.dialog` line. The default is `input`.
 
-One consequence: the metacharacters `( ) [ ] { } < > |` never occur as literal
-spoken text, so there is no escaping mechanism and none is needed.
+The text of an input template is normalized speech text: lowercase words with single spaces and no punctuation. The library does not normalize text. There is no escape character.
 
-(`.dialog` phrases are the exception: they are spoken *output*, so they may
-carry mixed case and punctuation. See [Dialog](dialog.md).)
+A `.dialog` line can have capital letters and punctuation. Two slots can also be next to each other, because the caller gives each value:
+
+```python
+expand("Wind is {speed} {unit}.", direction="output")
+# ['Wind is {speed} {unit}.']
+```
 
 ## Malformed templates
 
-A template that cannot mean anything sensible raises `MalformedTemplate`:
+A malformed template raises `MalformedTemplate`, a `ValueError`:
 
 ```python
+from ovos_spec_tools import MalformedTemplate
+
 try:
     expand("turn (on|off the lights")
 except MalformedTemplate as error:
-    print(error)   # unbalanced metacharacters ...
+    print(error)   # unbalanced metacharacters in template ...
 ```
 
-The malformed forms (OVOS-INTENT-1 §3.6):
+| Form | Example | Rule |
+| :--- | :--- | :--- |
+| Unbalanced brackets | `(a\|b` | each bracket has a partner |
+| Bad name | `{Name}` | names are lowercase |
+| Empty group | `()` | a group holds text |
+| Pipe outside a group | `a\|b` | write two lines, or `(a\|b)` |
+| Empty sample | `[hello]` | each sample has a word |
+| Repeated slot name | `{x} and {x}` | one slot name, one time in each sample |
+| Unknown vocabulary | `<missing>` | the dictionary holds the name |
+| Vocabulary loop | `<a>` refers to `<b>`, which refers to `<a>` | references end |
+| Slot-only template (input only) | `{name}` | an input template has a literal word |
+| Adjacent slots (input only) | `{a} {b}` | a word separates two slots |
 
-| Form | Example | Why |
-|------|---------|-----|
-| Unbalanced metacharacters | `(a|b` | a bracket is never closed |
-| Single-branch group | `(word)`, `()` | a group must offer a *choice* |
-| Empty sample | `[hello]`, `(|)` | a sample with no words trains nothing |
-| Slot-only template (input direction only) | `{name}` | a template needs anchoring literal text |
-| Adjacent slots (input direction only) | `{a} {b}` | no word between two slots to delimit them |
-| Repeated slot name | `{x} and {x}` | a slot is defined once per sample |
-| Undefined vocabulary | `<missing>` | no such vocabulary was supplied |
-| Cyclic vocabulary | `<a>`→`<b>`→`<a>` | resolution would not terminate |
-
-Two are checked against the **expanded samples**, not the raw template:
-`{a} [x] {b}` is malformed because the empty-`x` branch yields the adjacent
-pair `{a} {b}`; and a template is malformed if *any* branch combination
-produces an empty sentence.
-
-Two forms hold in the **input direction** only (§2): adjacent slots and the
-slot-only template. The adjacent-slot rule
-exists so a matcher can tell where one slot's value ends and the next begins.
-A `.dialog` is output-direction: the caller gives one value per slot name and
-the renderer puts each value in place of its name, so nothing recovers a value
-from the rendered text (§5.1, §6). Two touching slots are therefore well formed
-in a `.dialog`, and `{speed} {speed_unit}` is a correct spoken line. Pass the
-direction to `expand` to read a template that way:
-
-```python
-expand("Wind is {speed} {speed_unit}.", direction="output")
-```
-
-A `.dialog` phrase that is a single slot, such as `{day}`, is well formed for
-the same reason: the caller supplies the whole line.
-
-`ovos-spec-lint` selects the direction from the file role, and the dialog
-renderer always reads a phrase in the output direction. Adjacent slots and
-slot-only templates are input-direction only; every other malformed form above
-holds in both directions.
-
-## Templates as training data
-
-Expansion produces the *shape of the training data* a template contributes,
-nothing more. A capable intent engine **generalizes beyond** the sample set: it
-recognizes phrasings that were never enumerated. So keep templates focused and
-readable. You are not obliged to spell out every wording. Matching and
-generalization are the engine's job and are out of scope here.
+The expander checks the adjacent-slot rule on each sample. Thus `{a} [x] {b}` is malformed, because one sample is `{a} {b}`.
 
 ## Take only some samples
 
-A template with many groups expands to many samples. `iter_expand` yields them one at a time, in the order of `expand`, so you pay only for the samples that you take:
+A template with many groups makes many samples. `iter_expand` yields them one at a time, in the order of `expand`:
 
 ```python
 from itertools import islice
@@ -248,11 +177,6 @@ print(list(islice(iter_expand("(turn|switch) [the] (light|fan)"), 3)))
 ```text
 ['turn the light', 'switch the light', 'turn light']
 ```
-
-## Next
-
-[Locale resources](locale-resources.md), where templates live on disk, and
-how to load them.
 
 ---
 [← Getting started](getting-started.md) · [Home](index.md) · [Next →](locale-resources.md)

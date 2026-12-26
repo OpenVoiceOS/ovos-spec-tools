@@ -1,23 +1,15 @@
-# 1. Getting started
+# Getting started
 <!-- agent-hint
-covers: how to install ovos-spec-tools and use each tool once
+covers: a first use of each part of ovos-spec-tools
 source: pyproject.toml, ovos_spec_tools/__init__.py
 generated: no
-verify: python3 docs/check_page.py docs/getting-started.md
+verify: python3 docs/check_examples.py
 see: templates.md
 -->
 
-## What this package is
+This page shows one short use of each part of the library. Each part has its own page with the details.
 
-OVOS skills ship plain-text resource files: sentence templates,
-vocabularies, and spoken-response phrases, grouped by language under a
-`locale/` folder. Several
-OVOS components each grew their own code to parse and expand those files, and
-the copies drifted: the same template could expand differently depending on
-which copy ran.
-
-`ovos-spec-tools` is the **one conformant implementation** of that machinery,
-matching the formal specifications. Depend on it instead of rolling your own.
+OVOS skills ship plain text files in a `locale/` folder: sentence templates, vocabularies and spoken phrases, one directory for each language. This library reads and writes those formats as the OVOS specifications define them.
 
 ## Install
 
@@ -25,62 +17,51 @@ matching the formal specifications. Depend on it instead of rolling your own.
 uv pip install --prerelease=allow ovos-spec-tools
 ```
 
-The package depends only on `linguatag`. `linguatag` has no dependencies and
-does the full language matching (see [Language matching](language-matching.md)).
-The `langcodes` extra installs nothing. It exists so that a pin on
-`ovos-spec-tools[langcodes]` still resolves.
+PyPI holds only prerelease versions, so the flag is necessary. The one runtime dependency is `linguatag`. The `langcodes` extra installs nothing more: it exists so that a pin on `ovos-spec-tools[langcodes]` still resolves.
 
-Requires Python 3.10 or newer.
+## Expand a template
 
-## A first taste
-
-Every tool is one import away. The four snippets below are the whole package
-in miniature; the later chapters go deep on each.
-
-### Expand a template
-
-A *template* describes many sentences at once. `expand()` enumerates them:
+A *template* describes many sentences at once. `expand` lists them:
 
 ```python
 from ovos_spec_tools import expand
 
-expand("(turn|switch) [the] (light|fan)")
-# ['turn the light', 'switch the light', 'turn light', 'switch light',
-#  'turn the fan', 'switch the fan', 'turn fan', 'switch fan']
+expand("(turn|switch) [the] light")
+# ['turn the light', 'switch the light', 'turn light', 'switch light']
 ```
 
-→ [Sentence templates](templates.md)
+See [Sentence templates](templates.md).
 
-### Load a skill's locale folder
+## Load a locale folder
 
-`LocaleResources` reads the resource files under `locale/<lang>/`:
+`LocaleResources` reads the files under `locale/<lang>/`. This example needs the files `play.intent` and `weather.dialog` in `my-skill/locale/en-US/`:
 
 ```python
 from ovos_spec_tools import LocaleResources
 
 res = LocaleResources("my-skill/locale")
-res.load_intent("play", "en-US")     # the expanded training samples
-res.load_dialog("weather", "en-US")  # the spoken-response phrases
+res.load_intent("play", "en-US")     # the samples of play.intent
+res.load_dialog("weather", "en-US")  # the phrases of weather.dialog
 ```
 
-→ [Locale resources](locale-resources.md)
+See [Locale resources](locale-resources.md).
 
-### Render a spoken response
+## Render a spoken response
 
-`render()` picks one phrase from a `.dialog` and fills its slots:
+`render` picks one phrase and fills its slots:
 
 ```python
 from ovos_spec_tools import render
 
-render(res.load_dialog("weather", "en-US"), slots={"temperature": 21})
+render(["It is {temperature} degrees."], slots={"temperature": 21})
 # 'It is 21 degrees.'
 ```
 
-→ [Dialog](dialog.md)
+See [Dialog](dialog.md).
 
-### Match a language tag
+## Match a language tag
 
-`closest_lang()` finds the nearest available language:
+`closest_lang` finds the nearest available language:
 
 ```python
 from ovos_spec_tools import closest_lang
@@ -88,35 +69,29 @@ from ovos_spec_tools import closest_lang
 closest_lang("en-AU", ["pt-BR", "en-US", "de-DE"])   # 'en-US'
 ```
 
-→ [Language matching](language-matching.md)
+See [Language matching](language-matching.md).
 
-### Construct a bus message
+## Make a bus message
 
-`Message` is the JSON envelope OVOS components exchange:
+`Message` is the JSON envelope that OVOS components exchange:
 
 ```python
 from ovos_spec_tools import Message
 
-m = Message("ovos.intent.list", {}, {"source": "skill.id"})
-res = m.response({"intents": ["..."]})   # 'ovos.intent.list.response'
+request = Message("ovos.intent.list", {}, {"source": "cli"})
+answer = request.response({"intents": []})
+answer.msg_type   # 'ovos.intent.list.response'
 ```
 
-→ [Bus messages](message.md)
+See [Bus messages](message.md).
 
-### Lint a locale folder
-
-From the command line:
+## Lint a locale folder
 
 ```bash
 ovos-spec-lint my-skill/locale
 ```
 
-→ [Linting](linting.md)
-
-## Where to next
-
-Continue with [Sentence templates](templates.md): the grammar is the
-foundation the resource loader and the dialog renderer both build on.
+See [Linting](linting.md).
 
 ---
 [Home](index.md) · [Next →](templates.md)
